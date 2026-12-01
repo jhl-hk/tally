@@ -200,8 +200,8 @@ function byLocalDay(db: Database, f: Filters): Map<string, Raw> {
   return days;
 }
 
-export type SortKey = "calls" | "input" | "output" | "cacheRead" | "cacheWrite" | "cacheHitRate" | "cost";
-export const SORT_KEYS: SortKey[] = ["calls", "input", "output", "cacheRead", "cacheWrite", "cacheHitRate", "cost"];
+export type SortKey = "calls" | "input" | "output" | "cacheRead" | "cacheWrite" | "totalTokens" | "cacheHitRate" | "cost";
+export const SORT_KEYS: SortKey[] = ["calls", "input", "output", "cacheRead", "cacheWrite", "totalTokens", "cacheHitRate", "cost"];
 export type SortDir = "asc" | "desc";
 
 /** Rows ordered by `sort` (descending unless `dir` is asc). Without a sort: days by date, others by cost. */

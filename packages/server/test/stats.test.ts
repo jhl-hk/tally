@@ -85,6 +85,12 @@ describe("groupBy", () => {
     expect(groupBy(db, f(), "device", "calls", "asc").map((r) => r.label)).toEqual(["linux", "mac"]);
     expect(groupBy(db, f(), "day", "calls").map((r) => r.key)).toEqual(["2026-12-01", "2026-11-29"]);
   });
+  test("sorts by total tokens", () => {
+    expect(groupBy(db, f(), "device", "totalTokens").map((r) => [r.label, r.totalTokens])).toEqual([
+      ["mac", 3150],
+      ["linux", 1010],
+    ]);
+  });
   test("by day in a time zone", () => {
     const rows = groupBy(db, f(), "day");
     expect(rows.map((r) => [r.key, r.calls])).toEqual([["2026-11-29", 1], ["2026-12-01", 3]]);

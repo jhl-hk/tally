@@ -22,6 +22,7 @@ const METRICS: [SortKey, string][] = [
   ["output", "Output"],
   ["cacheRead", "Cache read"],
   ["cacheWrite", "Cache write"],
+  ["totalTokens", "Total"],
   ["cacheHitRate", "Hit rate"],
   ["cost", "Cost"],
 ];
@@ -49,6 +50,7 @@ const data = rows.map((r) => ({
   output: fmtTokens(r.output),
   cacheRead: fmtTokens(r.cacheRead),
   cacheWrite: fmtTokens(r.cacheWrite),
+  totalTokens: fmtTokens(r.totalTokens),
   cacheHitRate: fmtPct(r.cacheHitRate),
   cost: fmtCost(r.cost),
 }));

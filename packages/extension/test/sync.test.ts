@@ -84,10 +84,26 @@ describe("runSync", () => {
     await runSync(deps);
     sent.length = 0;
     expect((await runSync(deps)).accepted).toBe(0);
-    expect(sent).toHaveLength(0);
+    sent.length = 0;
     appendFileSync(parent, `${assistantLine("a2")}\n`);
     await runSync(deps);
     expect(sent.flatMap((b) => b.calls).map((c) => c.entryId)).toEqual(["a2"]);
+  });
+
+  test("sends one empty heartbeat batch when nothing is pending", async () => {
+    const { deps, sent } = setup();
+    await runSync(deps);
+    sent.length = 0;
+    const result = await runSync(deps);
+    expect(result.error).toBeUndefined();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ hostname: "mac", sessions: [], calls: [] });
+  });
+
+  test("a rejected heartbeat reports unauthorized", async () => {
+    const { deps } = setup(401);
+    const empty = join(deps.sessionsDir, "..", "empty");
+    expect((await runSync({ ...deps, sessionsDir: empty })).error).toBe("unauthorized");
   });
 
   test("failed upload keeps offsets", async () => {

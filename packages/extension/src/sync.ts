@@ -72,7 +72,10 @@ export async function runSync(d: SyncDeps): Promise<SyncResult> {
     saveState(d.statePath, state);
 
     let done = 0;
-    for (const batch of planBatches(pending)) {
+    const batches = planBatches(pending);
+    // heartbeat: an empty batch still updates the device's last sync time
+    if (batches.length === 0) batches.push({ sessions: [], calls: [], completes: [] });
+    for (const batch of batches) {
       const r = await postBatch(
         d.url,
         d.token,

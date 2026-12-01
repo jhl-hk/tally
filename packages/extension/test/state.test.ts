@@ -1,0 +1,41 @@
+import { describe, expect, test } from "bun:test";
+import { existsSync, utimesSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { acquireLock, loadState, saveState } from "../src/state";
+import { tempDir } from "./tmp";
+
+describe("state", () => {
+  test("missing file loads empty state", () => {
+    expect(loadState(join(tempDir(), "state.json"))).toEqual({ version: 1, files: {} });
+  });
+  test("corrupt file loads empty state", () => {
+    const path = join(tempDir(), "state.json");
+    writeFileSync(path, "{oops");
+    expect(loadState(path)).toEqual({ version: 1, files: {} });
+  });
+  test("round-trips", () => {
+    const path = join(tempDir(), "nested/state.json");
+    const state = { version: 1 as const, files: { "/a.jsonl": { offset: 42, sessionId: "s", title: "t" } } };
+    saveState(path, state);
+    expect(loadState(path)).toEqual(state);
+  });
+});
+
+describe("acquireLock", () => {
+  test("second acquire fails until release", () => {
+    const path = join(tempDir(), "sync.lock");
+    const lock = acquireLock(path, 60_000);
+    expect(lock).not.toBeNull();
+    expect(acquireLock(path, 60_000)).toBeNull();
+    lock?.release();
+    expect(existsSync(path)).toBe(false);
+    expect(acquireLock(path, 60_000)).not.toBeNull();
+  });
+  test("takes over a stale lock", () => {
+    const path = join(tempDir(), "sync.lock");
+    acquireLock(path, 60_000);
+    const old = (Date.now() - 120_000) / 1000;
+    utimesSync(path, old, old);
+    expect(acquireLock(path, 60_000)).not.toBeNull();
+  });
+});

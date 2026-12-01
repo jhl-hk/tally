@@ -17,7 +17,7 @@ export interface Column {
   badge?: (row: Row) => Tone;
   /** Extra classes for one body cell, e.g. `text-danger`. */
   cellClass?: (row: Row) => string | undefined;
-  /** Lets long text wrap (cells are single-line by default). */
+  /** Lets long text wrap, breaking unspaced text such as paths too (cells are single-line by default). */
   wrap?: boolean;
 }
 
@@ -74,7 +74,7 @@ const arrow = (c: Column): string => (c.sorted === "asc" ? "↑" : c.sorted === 
                   <td
                     class:list={[
                       "h-11 border-b border-line px-4",
-                      c.wrap ? "min-w-64 py-2.5" : "whitespace-nowrap",
+                      c.wrap ? "min-w-48 py-2.5 [overflow-wrap:anywhere]" : "whitespace-nowrap",
                       c.numeric ? "type-data text-right" : "type-body",
                       c.cellClass?.(row),
                     ]}

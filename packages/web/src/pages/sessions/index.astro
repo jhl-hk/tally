@@ -1,0 +1,44 @@
+---
+import { fmtCost, fmtInt, fmtPct, fmtTime, fmtTokens } from "@tally/server/format";
+import { filterOptions, sessionsList } from "@tally/server/stats";
+import DataTable, { type Column } from "../../components/DataTable.astro";
+import FilterBar from "../../components/FilterBar.astro";
+import PageHeader from "../../components/PageHeader.astro";
+import App from "../../layouts/App.astro";
+import { pageFilters, rangeLabel } from "../../lib/filters";
+import { runtime } from "../../lib/runtime";
+
+const { db } = runtime;
+const f = pageFilters(Astro);
+
+const columns: Column[] = [
+  { key: "title", label: "Session", wrap: true, href: (r) => `/sessions/${encodeURIComponent(String(r.rootId))}` },
+  { key: "project", label: "Project", wrap: true },
+  { key: "device", label: "Device" },
+  { key: "lastTs", label: "Last call" },
+  { key: "subagents", label: "Subagents", numeric: true },
+  { key: "calls", label: "Calls", numeric: true },
+  { key: "totalTokens", label: "Tokens", numeric: true },
+  { key: "cacheHitRate", label: "Hit rate", numeric: true },
+  { key: "cost", label: "Cost", numeric: true },
+];
+
+const rows = sessionsList(db, f).map((s) => ({
+  rootId: s.rootId,
+  title: s.title,
+  project: s.project,
+  device: s.device,
+  lastTs: fmtTime(s.lastTs, f.tz),
+  subagents: fmtInt(s.subagents),
+  calls: fmtInt(s.calls),
+  totalTokens: fmtTokens(s.totalTokens),
+  cacheHitRate: fmtPct(s.cacheHitRate),
+  cost: fmtCost(s.cost),
+}));
+---
+
+<App title="Sessions" path="/sessions">
+  <PageHeader title="Sessions" description={rangeLabel(f)} />
+  <FilterBar filters={f} options={filterOptions(db)} />
+  <DataTable columns={columns} rows={rows} />
+</App>

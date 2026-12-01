@@ -1,0 +1,58 @@
+---
+import { fmtCost, fmtInt, fmtMs, fmtPct, fmtRate, fmtTokens } from "@tally/server/format";
+import { activeCounts, daily, filterOptions, groupBy, totals } from "@tally/server/stats";
+import Card from "../components/Card.astro";
+import FilterBar from "../components/FilterBar.astro";
+import MetricCard from "../components/MetricCard.astro";
+import MetricsTable from "../components/MetricsTable.astro";
+import PageHeader from "../components/PageHeader.astro";
+import TrendChart from "../components/TrendChart.astro";
+import App from "../layouts/App.astro";
+import { pageFilters, rangeLabel } from "../lib/filters";
+import { runtime } from "../lib/runtime";
+
+const { db } = runtime;
+const f = pageFilters(Astro);
+const m = totals(db, f);
+const active = activeCounts(db, f);
+
+const metrics: [string, string][] = [
+  ["Total tokens", fmtInt(m.totalTokens)],
+  ["Calls", fmtInt(m.calls)],
+  ["Cost", fmtCost(m.cost)],
+  ["Cache hit rate", fmtPct(m.cacheHitRate)],
+  ["Input", fmtTokens(m.input)],
+  ["Output", fmtTokens(m.output)],
+  ["Cache read", fmtTokens(m.cacheRead)],
+  ["Cache write", fmtTokens(m.cacheWrite)],
+  ["Error rate", fmtPct(m.errorRate)],
+  ["Avg TTFT", fmtMs(m.avgTtftMs)],
+  ["Output speed", fmtRate(m.tokensPerSecond)],
+  ["Active devices / models", `${fmtInt(active.devices)} / ${fmtInt(active.models)}`],
+];
+
+const tops: [string, string, ReturnType<typeof groupBy>][] = [
+  ["Top models", "Model", groupBy(db, f, "model").slice(0, 5)],
+  ["Top devices", "Device", groupBy(db, f, "device").slice(0, 5)],
+  ["Top purposes", "Purpose", groupBy(db, f, "purpose").slice(0, 5)],
+];
+---
+
+<App title="Overview" path="/">
+  <PageHeader title="Overview" description={rangeLabel(f)} />
+  <FilterBar filters={f} options={filterOptions(db)} />
+  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    {metrics.map(([label, value]) => <MetricCard label={label} value={value} />)}
+  </div>
+  <Card title="Daily usage" meta="Tokens and cost" accent class="mt-6">
+    <TrendChart days={daily(db, f)} />
+  </Card>
+  {
+    tops.map(([title, keyHeader, rows]) => (
+      <section class="mt-8">
+        <h2 class="type-title-3 mb-3">{title}</h2>
+        <MetricsTable rows={rows} keyHeader={keyHeader} />
+      </section>
+    ))
+  }
+</App>

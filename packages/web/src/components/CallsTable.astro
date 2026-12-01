@@ -1,0 +1,49 @@
+---
+import { fmtCost, fmtInt, fmtMs, fmtTime } from "@tally/server/format";
+import type { CallRow } from "@tally/server/stats";
+import DataTable, { type Column } from "./DataTable.astro";
+
+interface Props {
+  rows: CallRow[];
+  tz: string;
+  empty?: string;
+}
+
+const { rows, tz, empty } = Astro.props;
+
+const columns: Column[] = [
+  { key: "time", label: "Time" },
+  { key: "device", label: "Device" },
+  { key: "model", label: "Model" },
+  { key: "agentType", label: "Agent", badge: (r) => (r.agentType === "sub" ? "info" : "neutral") },
+  { key: "purpose", label: "Purpose" },
+  { key: "input", label: "Input", numeric: true },
+  { key: "output", label: "Output", numeric: true },
+  { key: "cacheRead", label: "Cache read", numeric: true },
+  { key: "cacheWrite", label: "Cache write", numeric: true },
+  { key: "cost", label: "Cost", numeric: true },
+  { key: "ttft", label: "TTFT", numeric: true },
+  { key: "duration", label: "Duration", numeric: true },
+  // Error messages wrap; plain stop reasons keep the column narrow.
+  { key: "status", label: "Status", wrap: rows.some((r) => r.errorMessage), cellClass: (r) => (r.error ? "text-danger" : undefined) },
+];
+
+const data = rows.map((r) => ({
+  time: fmtTime(r.ts, tz),
+  device: r.device,
+  model: r.model,
+  agentType: r.agentType,
+  purpose: r.purpose,
+  input: fmtInt(r.input),
+  output: fmtInt(r.output),
+  cacheRead: fmtInt(r.cacheRead),
+  cacheWrite: fmtInt(r.cacheWrite),
+  cost: fmtCost(r.cost),
+  ttft: fmtMs(r.ttftMs),
+  duration: fmtMs(r.durationMs),
+  error: Boolean(r.errorMessage),
+  status: r.errorMessage || r.stopReason,
+}));
+---
+
+<DataTable columns={columns} rows={data} empty={empty} />

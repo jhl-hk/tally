@@ -1,0 +1,57 @@
+---
+import { fmtCost, fmtInt, fmtPct, fmtTokens } from "@tally/server/format";
+import type { Metrics, SortDir, SortKey } from "@tally/server/stats";
+import DataTable, { type Column } from "./DataTable.astro";
+
+interface Props {
+  rows: (Metrics & { key: string; label: string })[];
+  /** Header of the first column, e.g. "Model". */
+  keyHeader: string;
+  /** Links the first column to this URL. */
+  link?: (key: string) => string;
+  /** Makes the metric headers sort links. */
+  sort?: { key?: SortKey; dir: SortDir; href: (key: SortKey, dir: SortDir) => string };
+  empty?: string;
+}
+
+const { rows, keyHeader, link, sort, empty } = Astro.props;
+
+const METRICS: [SortKey, string][] = [
+  ["calls", "Calls"],
+  ["input", "Input"],
+  ["output", "Output"],
+  ["cacheRead", "Cache read"],
+  ["cacheWrite", "Cache write"],
+  ["cacheHitRate", "Hit rate"],
+  ["cost", "Cost"],
+];
+
+const columns: Column[] = [
+  { key: "label", label: keyHeader, wrap: true, href: link ? (r) => link(String(r.key)) : undefined },
+  ...METRICS.map(([key, label]): Column => {
+    if (!sort) return { key, label, numeric: true };
+    const current = sort.key === key;
+    return {
+      key,
+      label,
+      numeric: true,
+      sorted: current ? sort.dir : undefined,
+      sortHref: sort.href(key, current && sort.dir === "desc" ? "asc" : "desc"),
+    };
+  }),
+];
+
+const data = rows.map((r) => ({
+  key: r.key,
+  label: r.label || "–",
+  calls: fmtInt(r.calls),
+  input: fmtTokens(r.input),
+  output: fmtTokens(r.output),
+  cacheRead: fmtTokens(r.cacheRead),
+  cacheWrite: fmtTokens(r.cacheWrite),
+  cacheHitRate: fmtPct(r.cacheHitRate),
+  cost: fmtCost(r.cost),
+}));
+---
+
+<DataTable columns={columns} rows={data} empty={empty} />

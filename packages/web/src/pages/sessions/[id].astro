@@ -1,0 +1,43 @@
+---
+import { sessionDetail } from "@tally/server/stats";
+import CallsTable from "../../components/CallsTable.astro";
+import EmptyState from "../../components/EmptyState.astro";
+import PageHeader from "../../components/PageHeader.astro";
+import App from "../../layouts/App.astro";
+import { pageFilters } from "../../lib/filters";
+import { runtime } from "../../lib/runtime";
+
+const id = Astro.params.id ?? "";
+const { sessions, calls } = sessionDetail(runtime.db, id);
+const found = sessions.length > 0 || calls.length > 0;
+if (!found) Astro.response.status = 404;
+
+const root = sessions.find((s) => s.parentSessionId === null) ?? sessions[0];
+const title = root?.title || root?.sessionId || id;
+const description = [root?.project, `${Math.max(0, sessions.length - 1)} subagent sessions`, `${calls.length} calls`]
+  .filter(Boolean)
+  .join(" · ");
+const tz = pageFilters(Astro).tz;
+---
+
+<App title={found ? title : "Session not found"} path="/sessions">
+  {
+    found ? (
+      <>
+        <PageHeader title={title} description={description} />
+        <CallsTable rows={calls} tz={tz} empty="No calls in this session" />
+      </>
+    ) : (
+      <div class="rounded-m border border-line bg-surface">
+        <EmptyState title="Session not found" description="No session or call with this ID has been synced.">
+          <a
+            href="/sessions"
+            class="type-label mt-4 inline-flex h-9 items-center rounded-xs border border-line px-4 text-fg transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          >
+            Back to sessions
+          </a>
+        </EmptyState>
+      </div>
+    )
+  }
+</App>

@@ -1,0 +1,66 @@
+---
+import { DIMENSIONS, type Dimension, daily, filterOptions, groupBy, SORT_KEYS, type SortDir, type SortKey } from "@tally/server/stats";
+import Card from "../components/Card.astro";
+import FilterBar from "../components/FilterBar.astro";
+import MetricsTable from "../components/MetricsTable.astro";
+import PageHeader from "../components/PageHeader.astro";
+import TrendChart from "../components/TrendChart.astro";
+import App from "../layouts/App.astro";
+import { pageFilters, queryWith, rangeLabel } from "../lib/filters";
+import { runtime } from "../lib/runtime";
+
+const LABELS: Record<Dimension, string> = {
+  day: "Day",
+  device: "Device",
+  provider: "Provider",
+  model: "Model",
+  project: "Project",
+  session: "Session",
+  agentType: "Agent type",
+  purpose: "Purpose",
+};
+
+const { db } = runtime;
+const f = pageFilters(Astro);
+const params = Astro.url.searchParams;
+const q = params.get("dim") as Dimension | null;
+const dim: Dimension = q && DIMENSIONS.includes(q) ? q : "model";
+const s = params.get("sort") as SortKey | null;
+const sort: SortKey | undefined = s && SORT_KEYS.includes(s) ? s : dim === "day" ? undefined : "cost";
+const dir: SortDir = params.get("dir") === "asc" ? "asc" : "desc";
+
+const sortQuery = { sort, dir: dir === "asc" ? "asc" : undefined };
+const hidden = Object.fromEntries(Object.entries({ dim, ...sortQuery }).filter((e): e is [string, string] => Boolean(e[1])));
+const href = (k: SortKey, d: SortDir) => `/analytics${queryWith(f, { dim, sort: k, dir: d === "asc" ? "asc" : undefined })}`;
+---
+
+<App title="Analytics" path="/analytics">
+  <PageHeader title="Analytics" description={rangeLabel(f)} />
+  <FilterBar filters={f} options={filterOptions(db)} hidden={hidden} />
+  <Card title="Daily usage" meta="Tokens and cost" accent>
+    <TrendChart days={daily(db, f)} />
+  </Card>
+  <nav aria-label="Group by" class="mt-8 mb-3 flex flex-wrap items-center gap-1">
+    <span class="type-meta mr-2 text-fg-muted">Group by</span>
+    {
+      DIMENSIONS.map((d) => (
+        <a
+          href={`/analytics${queryWith(f, { dim: d })}`}
+          aria-current={d === dim ? "true" : undefined}
+          class:list={[
+            "type-label inline-flex h-9 items-center rounded-xs px-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+            d === dim ? "bg-surface-hover text-fg" : "text-fg-muted hover:bg-surface-hover hover:text-fg",
+          ]}
+        >
+          {LABELS[d]}
+        </a>
+      ))
+    }
+  </nav>
+  <MetricsTable
+    rows={groupBy(db, f, dim, sort, dir)}
+    keyHeader={LABELS[dim]}
+    sort={{ key: sort, dir, href }}
+    link={dim === "session" ? (k) => `/sessions/${encodeURIComponent(k)}` : undefined}
+  />
+</App>

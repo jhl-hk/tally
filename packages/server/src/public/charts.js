@@ -5,8 +5,9 @@ for (const el of document.querySelectorAll("[data-chart]")) {
   const xs = spec.labels.map((d) => new Date(`${d}T00:00:00`).getTime() / 1000);
   const fmt = (unit) => (u, v) => (unit === "usd" ? `$${v.toFixed(2)}` : Intl.NumberFormat("en", { notation: "compact" }).format(v));
   const colors = ["#3b82f6", "#f59e0b", "#10b981", "#ef4444"];
+  const style = getComputedStyle(el);
   const opts = {
-    width: el.clientWidth,
+    width: el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
     height: 240,
     scales: { x: { time: true }, y: {}, usd: {} },
     axes: [

@@ -1,11 +1,13 @@
-import { beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { Database } from "bun:sqlite";
 import { openDb } from "../src/db";
 import { parseFilters } from "../src/filters";
 import { ingestBatch } from "../src/ingest";
 import { activeCounts, activity, daily, filterOptions, groupBy, sessionDetail, sessionsList, totals } from "../src/stats";
 import { makeBatch, makeCall, makeSession } from "./helpers";
-import { tempDbPath } from "./tmp";
+import { tempDbPath, removeTempDirs } from "./tmp";
+
+afterAll(removeTempDirs);
 
 const NOW = Date.parse("2026-12-01T12:00:00Z");
 let db: Database;

@@ -1,9 +1,11 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import { existsSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadConfig } from "../src/config";
 import { acquireLock, loadState, saveState } from "../src/state";
-import { tempDir } from "./tmp";
+import { tempDir, removeTempDirs } from "./tmp";
+
+afterAll(removeTempDirs);
 
 describe("state", () => {
   test("missing file loads empty state", () => {

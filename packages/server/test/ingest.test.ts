@@ -1,10 +1,12 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import { createApp } from "../src/app";
 import { openDb } from "../src/db";
 import { ingestBatch } from "../src/ingest";
 import { createIngestToken } from "../src/tokens";
 import { makeBatch, makeCall, makeSession } from "./helpers";
-import { tempDbPath } from "./tmp";
+import { tempDbPath, removeTempDirs } from "./tmp";
+
+afterAll(removeTempDirs);
 
 function app() {
   const db = openDb(tempDbPath());

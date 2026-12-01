@@ -1,9 +1,11 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import { createApp } from "../src/app";
 import type { OidcChecks, OidcClient } from "../src/auth";
 import { openDb } from "../src/db";
 import { sessionCookie } from "./helpers";
-import { tempDbPath } from "./tmp";
+import { tempDbPath, removeTempDirs } from "./tmp";
+
+afterAll(removeTempDirs);
 
 const SECRET = "k".repeat(64);
 

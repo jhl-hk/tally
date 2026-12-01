@@ -1,10 +1,12 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { appendFileSync, mkdirSync, statSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { listSessionFiles, scanFile } from "../src/scan";
 import { assistantLine, modelUsageLine, sessionLine, titleLine, toolResultLine, userLine, writeLines } from "./fixtures";
-import { tempDir } from "./tmp";
+import { tempDir, removeTempDirs } from "./tmp";
+
+afterAll(removeTempDirs);
 
 const opts = { hashProject: false, resolveSessionId: () => "parent-id" };
 

@@ -1,9 +1,11 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import { appendFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { entryToCall, parseHead, readCompleteLines, readHead } from "../src/parse";
 import { assistantLine, modelUsageLine, sessionLine, titleLine, toolResultLine, userLine, writeLines } from "./fixtures";
-import { tempDir } from "./tmp";
+import { tempDir, removeTempDirs } from "./tmp";
+
+afterAll(removeTempDirs);
 
 describe("parseHead", () => {
   test("reads title and session header", () => {

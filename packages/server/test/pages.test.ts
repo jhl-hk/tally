@@ -1,9 +1,11 @@
-import { beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createApp } from "../src/app";
 import { openDb } from "../src/db";
 import { ingestBatch } from "../src/ingest";
 import { makeBatch, makeCall, makeSession, sessionCookie } from "./helpers";
-import { tempDbPath } from "./tmp";
+import { tempDbPath, removeTempDirs } from "./tmp";
+
+afterAll(removeTempDirs);
 
 const OLD = "2020-01-01T00:00:00.000Z";
 const ALL = "range=custom&from=2020-01-01&to=2099-12-31";

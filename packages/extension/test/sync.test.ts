@@ -1,11 +1,13 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 import type { IngestBatch } from "@tally/shared";
 import { loadState } from "../src/state";
 import { runSync, type SyncDeps } from "../src/sync";
 import { assistantLine, modelUsageLine, sessionLine, titleLine, writeLines } from "./fixtures";
-import { tempDir } from "./tmp";
+import { tempDir, removeTempDirs } from "./tmp";
+
+afterAll(removeTempDirs);
 
 function setup(status = 200) {
   const root = tempDir();

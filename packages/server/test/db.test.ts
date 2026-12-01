@@ -1,8 +1,10 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import { getSessionSecret, openDb } from "../src/db";
 import { listDevices, mergeDevice, renameDevice, upsertDevice } from "../src/devices";
 import { createIngestToken, listIngestTokens, revokeIngestToken, verifyIngestToken } from "../src/tokens";
-import { tempDbPath } from "./tmp";
+import { tempDbPath, removeTempDirs } from "./tmp";
+
+afterAll(removeTempDirs);
 
 const versions = { ompVersion: "19.1.0", extensionVersion: "27.0.0" };
 

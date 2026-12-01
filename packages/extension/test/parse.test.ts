@@ -25,6 +25,10 @@ describe("parseHead", () => {
     const head = parseHead(`${titleLine()}\n${sessionLine({ id: "c", parentSession: "/s/p.jsonl" })}\n`);
     expect(head).toMatchObject({ sessionId: "c", parentSessionPath: "/s/p.jsonl" });
   });
+  test("truncates title and cwd to 4096 characters", () => {
+    const head = parseHead(`${titleLine("t".repeat(5000))}\n${sessionLine({ id: "s1", cwd: "c".repeat(5000) })}\n`);
+    expect(head).toMatchObject({ title: "t".repeat(4096), cwd: "c".repeat(4096) });
+  });
   test("rejects non-session files", () => {
     expect(parseHead(`{"type":"change","at":1}\n{"type":"change","at":2}\n`)).toBe("not-session");
   });
@@ -62,6 +66,14 @@ describe("entryToCall", () => {
       stopReason: "toolUse",
       errorMessage: null,
     });
+  });
+  test("truncates errorMessage and stopReason to 4096 characters", () => {
+    const line = JSON.parse(assistantLine("a1"));
+    line.message.errorMessage = "e".repeat(5000);
+    line.message.stopReason = "s".repeat(5000);
+    const call = entryToCall(line, "s1", "main");
+    expect(call?.errorMessage).toHaveLength(4096);
+    expect(call?.stopReason).toHaveLength(4096);
   });
   test("maps reasoning tokens", () => {
     const call = entryToCall(JSON.parse(assistantLine("a", { reasoningTokens: 120 })), "s1", "main");

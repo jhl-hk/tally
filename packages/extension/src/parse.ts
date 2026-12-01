@@ -15,6 +15,12 @@ type Json = Record<string, unknown>;
 function asObject(v: unknown): Json | null {
   return typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Json) : null;
 }
+/** Longest text field the server accepts. */
+const MAX_TEXT = 4096;
+
+function clip(s: string): string {
+  return s.length > MAX_TEXT ? s.slice(0, MAX_TEXT) : s;
+}
 function text(v: unknown, fallback = ""): string {
   return typeof v === "string" ? v : fallback;
 }
@@ -49,9 +55,9 @@ export function parseHead(head: string): SessionHeader | "not-session" | "incomp
     if (obj?.type === "session" && typeof obj.id === "string" && obj.id.length > 0) {
       return {
         sessionId: obj.id,
-        cwd: text(obj.cwd),
+        cwd: clip(text(obj.cwd)),
         startedAt: text(obj.timestamp, new Date(0).toISOString()),
-        title: title || text(obj.title),
+        title: clip(title || text(obj.title)),
         parentSessionPath: typeof obj.parentSession === "string" ? obj.parentSession : null,
         continuationOf: typeof obj.continuationOf === "string" ? obj.continuationOf : null,
       };
@@ -143,7 +149,7 @@ export function entryToCall(entry: unknown, sessionId: string, agentType: AgentT
     costTotal: amount(cost.total),
     durationMs: millis(src.duration),
     ttftMs: millis(src.ttft),
-    stopReason: text(src.stopReason),
-    errorMessage: typeof src.errorMessage === "string" ? src.errorMessage : null,
+    stopReason: clip(text(src.stopReason)),
+    errorMessage: typeof src.errorMessage === "string" ? clip(src.errorMessage) : null,
   };
 }

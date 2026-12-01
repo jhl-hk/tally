@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "bunx --bun astro dev",
     "build": "bunx --bun astro build",
-    "start": "bun dist/server/entry.mjs",
+    "start": "bun start.ts",
     "check": "bunx --bun astro check"
   },
   "dependencies": {

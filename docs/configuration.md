@@ -4,7 +4,7 @@
 
 ### Environment variables
 
-The first five are required. The server exits at startup if any is missing.
+The first five are required. At startup the server prints `tally: missing environment variables: …` and exits with code 1 if any is missing. It prints `tally: cannot open database …` and exits with code 1 if `TALLY_DB_PATH` cannot be opened.
 
 | name | example | purpose |
 |---|---|---|

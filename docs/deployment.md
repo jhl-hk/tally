@@ -179,7 +179,8 @@ Calls made after the backup are not lost. Each device can re-upload its full his
 
 | symptom | cause | fix |
 |---|---|---|
-| container exits with `missing environment variables` | a variable in `.env` is empty | fill it in, `docker compose up -d` |
+| container exits with `tally: missing environment variables: …` | a variable in `.env` is empty | fill it in, `docker compose up -d` |
+| container exits with `tally: cannot open database …` | `/data` is not writable by the `bun` user | `chown` the volume to UID 1000, `docker compose up -d` |
 | login shows `Login failed` | wrong client secret, or redirect URI not registered | check `OIDC_CLIENT_SECRET` and the redirect URI in Passport |
 | login shows `Login expired` | more than 10 min between redirect and callback | start again at `/auth/login` |
 | login returns 403 | `sub` differs from `TALLY_ALLOWED_AID` | copy the `sub` from the 403 page into `.env` |

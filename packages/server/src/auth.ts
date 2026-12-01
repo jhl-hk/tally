@@ -1,5 +1,7 @@
-import { Hono, type MiddlewareHandler } from "hono";
+import { Hono } from "hono";
 import { deleteCookie, getSignedCookie, setSignedCookie } from "hono/cookie";
+import { html } from "hono/html";
+import { parseSigned } from "hono/utils/cookie";
 import * as client from "openid-client";
 import type { AppDeps } from "./app";
 
@@ -62,18 +64,15 @@ function isSecure(baseUrl: string): boolean {
   return baseUrl.startsWith("https://");
 }
 
-function Forbidden({ sub }: { sub: string }) {
-  return (
-    <html lang="en">
-      <body>
-        <h1>Not allowed</h1>
-        <p>
-          Signed in as <code>{sub}</code>. This account cannot use this tally instance.
-        </p>
-        <p>If this is your account, set TALLY_ALLOWED_AID to this value and restart.</p>
-      </body>
-    </html>
-  );
+function forbidden(sub: string) {
+  return html`<!doctype html>
+<html lang="en">
+  <body>
+    <h1>Not allowed</h1>
+    <p>Signed in as <code>${sub}</code>. This account cannot use this tally instance.</p>
+    <p>If this is your account, set TALLY_ALLOWED_AID to this value and restart.</p>
+  </body>
+</html>`;
 }
 
 export function authRoutes(deps: AppDeps): Hono {
@@ -105,7 +104,7 @@ export function authRoutes(deps: AppDeps): Hono {
     } catch {
       return c.text("Login failed. Start again at /auth/login.", 400);
     }
-    if (sub !== deps.allowedAid) return c.html(<Forbidden sub={sub} />, 403);
+    if (sub !== deps.allowedAid) return c.html(forbidden(sub), 403);
     await setSignedCookie(c, SESSION_COOKIE, `${sub}|${Date.now() + SESSION_TTL_S * 1000}`, deps.secret, {
       path: "/",
       httpOnly: true,
@@ -124,13 +123,10 @@ export function authRoutes(deps: AppDeps): Hono {
   return app;
 }
 
-export function requireSession(deps: AppDeps): MiddlewareHandler {
-  return async (c, next) => {
-    const value = await getSignedCookie(c, deps.secret, SESSION_COOKIE);
-    const [sub, exp] = typeof value === "string" ? value.split("|") : [];
-    if (sub !== deps.allowedAid || !(Number(exp) > Date.now())) {
-      return c.req.path.startsWith("/api/") ? c.json({ error: "unauthorized" }, 401) : c.redirect("/auth/login");
-    }
-    await next();
-  };
+/** True when the request's signed session cookie belongs to `allowedAid` and has not expired. */
+export async function verifySession(cookieHeader: string | null, secret: string, allowedAid: string): Promise<boolean> {
+  if (!cookieHeader) return false;
+  const value = (await parseSigned(cookieHeader, secret, SESSION_COOKIE))[SESSION_COOKIE];
+  const [sub, exp] = typeof value === "string" ? value.split("|") : [];
+  return sub === allowedAid && Number(exp) > Date.now();
 }

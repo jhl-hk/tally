@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { createApp } from "../src/app";
-import type { OidcChecks, OidcClient } from "../src/auth";
+import { type OidcChecks, type OidcClient, verifySession } from "../src/auth";
 import { openDb } from "../src/db";
 import { sessionCookie } from "./helpers";
 import { tempDbPath, removeTempDirs } from "./tmp";
@@ -45,18 +45,6 @@ function cookiesFrom(res: Response): string {
 }
 
 describe("auth", () => {
-  test("dashboard redirects to login without a session", async () => {
-    const { app } = setup("aid-owner");
-    const res = await app.request("/");
-    expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toBe("/auth/login");
-  });
-
-  test("stats API returns 401 without a session", async () => {
-    const { app } = setup("aid-owner");
-    expect((await app.request("/api/stats/overview")).status).toBe(401);
-  });
-
   test("login then callback with the allowed sub creates a session", async () => {
     const { app, oidc } = setup("aid-owner");
     const login = await app.request("/auth/login");
@@ -70,16 +58,15 @@ describe("auth", () => {
     expect(oidc.seen.callback).toBe("https://tally.example.com/auth/callback?code=c&state=st");
     expect(oidc.seen.checks).toEqual({ verifier: "v", state: "st", nonce: "n" });
 
-    const home = await app.request("/", { headers: { cookie: cookiesFrom(cb) } });
-    expect(home.status).toBe(200);
+    expect(await verifySession(cookiesFrom(cb), SECRET, "aid-owner")).toBe(true);
   });
 
   test("callback with another sub returns 403 showing the sub", async () => {
-    const { app } = setup("aid-stranger");
+    const { app } = setup("aid-<b>stranger</b>");
     const login = await app.request("/auth/login");
     const cb = await app.request("/auth/callback?code=c&state=st", { headers: { cookie: cookiesFrom(login) } });
     expect(cb.status).toBe(403);
-    expect(await cb.text()).toContain("aid-stranger");
+    expect(await cb.text()).toContain("aid-&lt;b&gt;stranger&lt;/b&gt;");
     expect(cb.headers.getSetCookie().some((c) => c.startsWith("tally_session="))).toBe(false);
   });
 
@@ -88,11 +75,25 @@ describe("auth", () => {
     expect((await app.request("/auth/callback?code=c&state=st")).status).toBe(400);
   });
 
-  test("expired or foreign session cookies are refused", async () => {
+  test("health and auth routes are the only non-ingest routes", async () => {
     const { app } = setup("aid-owner");
-    const expired = await sessionCookie(SECRET, "aid-owner", Date.now() - 1000);
-    expect((await app.request("/", { headers: { cookie: expired } })).status).toBe(302);
-    const forged = await sessionCookie("x".repeat(64), "aid-owner");
-    expect((await app.request("/", { headers: { cookie: forged } })).status).toBe(302);
+    expect(await (await app.request("/api/health")).json()).toEqual({ ok: true });
+    expect((await app.request("/")).status).toBe(404);
+  });
+});
+
+describe("verifySession", () => {
+  test("accepts a valid session cookie among others", async () => {
+    const cookie = await sessionCookie(SECRET, "aid-owner");
+    expect(await verifySession(`tz=UTC; ${cookie}; other=1`, SECRET, "aid-owner")).toBe(true);
+  });
+
+  test("refuses expired, foreign-secret, wrong-sub and missing cookies", async () => {
+    expect(await verifySession(await sessionCookie(SECRET, "aid-owner", Date.now() - 1000), SECRET, "aid-owner")).toBe(false);
+    expect(await verifySession(await sessionCookie("x".repeat(64), "aid-owner"), SECRET, "aid-owner")).toBe(false);
+    expect(await verifySession(await sessionCookie(SECRET, "aid-other"), SECRET, "aid-owner")).toBe(false);
+    expect(await verifySession("tz=UTC", SECRET, "aid-owner")).toBe(false);
+    expect(await verifySession(null, SECRET, "aid-owner")).toBe(false);
+    expect(await verifySession("tally_session=aid-owner|9999999999999", SECRET, "aid-owner")).toBe(false);
   });
 });

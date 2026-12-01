@@ -3,4 +3,5 @@ node_modules/
 *.db
 .worktrees/
 dist/
+.astro/
 .env

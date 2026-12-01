@@ -3,10 +3,20 @@
   "version": "27.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./app": "./src/app.ts",
+    "./auth": "./src/auth.ts",
+    "./db": "./src/db.ts",
+    "./stats": "./src/stats.ts",
+    "./filters": "./src/filters.ts",
+    "./devices": "./src/devices.ts",
+    "./tokens": "./src/tokens.ts",
+    "./format": "./src/format.ts",
+    "./timezone": "./src/timezone.ts"
+  },
   "dependencies": {
     "@tally/shared": "workspace:*",
     "hono": "^4.13.23",
-    "openid-client": "^6.9.1",
-    "uplot": "^1.6.32"
+    "openid-client": "^6.9.1"
   }
 }

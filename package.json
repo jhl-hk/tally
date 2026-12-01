@@ -5,7 +5,10 @@
   "workspaces": ["packages/*"],
   "scripts": {
     "test": "bun test",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && bun --filter @tally/web check",
+    "dev": "bun --filter @tally/web dev",
+    "build": "bun --filter @tally/web build",
+    "start": "bun --filter @tally/web start",
     "build:extension": "bun packages/extension/build.ts"
   },
   "devDependencies": {

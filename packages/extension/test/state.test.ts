@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { loadConfig } from "../src/config";
 import { acquireLock, loadState, saveState } from "../src/state";
 import { tempDir } from "./tmp";
 
@@ -37,5 +38,21 @@ describe("acquireLock", () => {
     const old = (Date.now() - 120_000) / 1000;
     utimesSync(path, old, old);
     expect(acquireLock(path, 60_000)).not.toBeNull();
+  });
+});
+
+describe("loadConfig", () => {
+  test("missing file returns null", () => {
+    expect(loadConfig(join(tempDir(), "config.json"))).toBeNull();
+  });
+  test("requires url and token", () => {
+    const path = join(tempDir(), "config.json");
+    writeFileSync(path, JSON.stringify({ url: "https://t.example.com" }));
+    expect(loadConfig(path)).toBeNull();
+  });
+  test("defaults hashProject to false", () => {
+    const path = join(tempDir(), "config.json");
+    writeFileSync(path, JSON.stringify({ url: "https://t.example.com", token: "tly_x" }));
+    expect(loadConfig(path)).toEqual({ url: "https://t.example.com", token: "tly_x", hashProject: false });
   });
 });

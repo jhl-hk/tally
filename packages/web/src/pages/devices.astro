@@ -1,0 +1,222 @@
+---
+import { listDevices, mergeDevice, renameDevice } from "@tally/server/devices";
+import { fmtInt, fmtTime } from "@tally/server/format";
+import { createIngestToken, listIngestTokens, revokeIngestToken } from "@tally/server/tokens";
+import Badge from "../components/Badge.astro";
+import Card from "../components/Card.astro";
+import EmptyState from "../components/EmptyState.astro";
+import PageHeader from "../components/PageHeader.astro";
+import Select from "../components/Select.astro";
+import App from "../layouts/App.astro";
+import { runtime } from "../lib/runtime";
+
+const { db, baseUrl } = runtime;
+const tz = Astro.cookies.get("tz")?.value ?? "UTC";
+
+let error: string | undefined;
+let created: { name: string; token: string } | undefined;
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const field = (k: string) => String(form.get(k) ?? "");
+  const id = (k: string) => Number(field(k));
+  switch (field("intent")) {
+    case "rename":
+      renameDevice(db, id("id"), field("label"));
+      return Astro.redirect("/devices?notice=device-renamed", 303);
+    case "merge":
+      try {
+        mergeDevice(db, id("id"), id("target"));
+        return Astro.redirect("/devices?notice=devices-merged", 303);
+      } catch (e) {
+        error = `Merge failed: ${e instanceof Error ? e.message : String(e)}`;
+      }
+      break;
+    case "revoke-token":
+      revokeIngestToken(db, id("id"));
+      return Astro.redirect("/devices?notice=token-revoked", 303);
+    case "create-token": {
+      const name = field("name").trim();
+      if (name) created = { name, token: createIngestToken(db, name) };
+      else error = "Token name is required";
+      break;
+    }
+    default:
+      error = "Unknown action";
+  }
+  if (error) Astro.response.status = 400;
+}
+
+const devices = listDevices(db);
+const tokens = listIngestTokens(db);
+const time = (ts: string | null) => (ts ? fmtTime(ts, tz) : "–");
+
+const config = (extra: Record<string, string>) => JSON.stringify({ url: baseUrl, ...extra }, null, 2);
+
+const th = "type-meta h-10 whitespace-nowrap px-4 text-left font-medium text-fg-muted";
+const td = "h-11 border-b border-line px-4 py-2 whitespace-nowrap type-body";
+const input =
+  "h-9 min-w-0 rounded-xs border border-line bg-surface px-3 type-body-sm text-fg transition-colors placeholder:text-fg-muted hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+const secondary =
+  "type-label inline-flex h-9 shrink-0 items-center rounded-xs border border-line bg-surface px-3 text-fg transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+const primary =
+  "type-label inline-flex h-9 shrink-0 items-center rounded-xs bg-accent px-4 text-black transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas";
+const pre = "type-data overflow-x-auto rounded-xs border border-line bg-inset p-4 text-fg";
+---
+
+<App title="Devices" path="/devices">
+  <PageHeader title="Devices" description="Machines that sync usage, and the tokens they use" />
+
+  {
+    error && (
+      <p role="alert" class="type-body mb-6 rounded-m border border-line bg-danger-bg px-5 py-3.5 text-danger">
+        {error}
+      </p>
+    )
+  }
+
+  {
+    created && (
+      <Card title={`Token “${created.name}” created`} meta="Shown once" accent class="mb-8">
+        <p class="type-body mb-3 text-fg-muted">Copy it now. It cannot be shown again.</p>
+        <div class="mb-6 flex flex-col gap-2 sm:flex-row">
+          <code data-copy-source class="type-data min-w-0 flex-1 rounded-xs border border-line bg-inset px-3 py-2 [overflow-wrap:anywhere]">
+            {created.token}
+          </code>
+          <button type="button" data-copy class={secondary}>Copy</button>
+        </div>
+        <p class="type-body mb-2 text-fg-muted">
+          Save <code class="type-data">~/.omp/agent/tally/config.json</code> on each device, with the token inline:
+        </p>
+        <pre class:list={[pre, "mb-4"]}>{config({ token: created.token })}</pre>
+        <p class="type-body mb-2 text-fg-muted">Or keep the token in its own file and point to it with an absolute path:</p>
+        <pre class={pre}>{config({ tokenFile: "/absolute/path/to/tally-token" })}</pre>
+      </Card>
+    )
+  }
+
+  <section class="mb-10">
+    <h2 class="type-title-3 mb-3">Devices</h2>
+    <div class="overflow-x-auto rounded-m border border-line bg-surface">
+      {
+        devices.length === 0 ? (
+          <EmptyState title="No devices have synced yet" />
+        ) : (
+          <table class="w-full border-collapse">
+            <thead>
+              <tr class="border-b border-fg">
+                <th scope="col" class={th}>Device</th>
+                <th scope="col" class={th}>Hostname</th>
+                <th scope="col" class={th}>Last sync</th>
+                <th scope="col" class={th}>omp</th>
+                <th scope="col" class={th}>Extension</th>
+                <th scope="col" class:list={[th, "text-right"]}>Calls</th>
+                <th scope="col" class={th}>Rename</th>
+                <th scope="col" class={th}>Merge into</th>
+              </tr>
+            </thead>
+            <tbody class="[&>tr:last-child>td]:border-b-0">
+              {devices.map((d) => (
+                <tr class="transition-colors hover:bg-surface-hover">
+                  <td class:list={[td, "font-medium"]}>{d.label ?? d.hostname}</td>
+                  <td class={td}>
+                    {d.hostname}
+                    {d.aliases.length > 0 && <span class="type-body-sm block text-fg-muted">also {d.aliases.join(", ")}</span>}
+                  </td>
+                  <td class={td}>{time(d.lastSyncAt)}</td>
+                  <td class={td}>{d.ompVersion ?? "–"}</td>
+                  <td class={td}>{d.extensionVersion ?? "–"}</td>
+                  <td class:list={[td, "type-data text-right"]}>{fmtInt(d.calls)}</td>
+                  <td class={td}>
+                    <form method="post" action="/devices" class="flex gap-2">
+                      <input type="hidden" name="intent" value="rename" />
+                      <input type="hidden" name="id" value={d.id} />
+                      <input name="label" value={d.label ?? ""} placeholder={d.hostname} aria-label={`Label for ${d.hostname}`} class:list={[input, "w-32"]} />
+                      <button type="submit" class={secondary}>Save</button>
+                    </form>
+                  </td>
+                  <td class={td}>
+                    {devices.length > 1 ? (
+                      <form method="post" action="/devices" class="flex gap-2">
+                        <input type="hidden" name="intent" value="merge" />
+                        <input type="hidden" name="id" value={d.id} />
+                        <Select name="target" aria-label={`Merge ${d.hostname} into`} class="w-32">
+                          {devices
+                            .filter((t) => t.id !== d.id)
+                            .map((t) => (
+                              <option value={t.id}>{t.label ?? t.hostname}</option>
+                            ))}
+                        </Select>
+                        <button type="submit" class={secondary}>Merge</button>
+                      </form>
+                    ) : (
+                      <span class="text-fg-muted">–</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )
+      }
+    </div>
+  </section>
+
+  <Card title="Ingest tokens" meta={`${tokens.filter((t) => !t.revokedAt).length} active`}>
+    <form method="post" action="/devices" class="mb-5 flex flex-col gap-2 sm:flex-row">
+      <input type="hidden" name="intent" value="create-token" />
+      <input name="name" required maxlength="100" placeholder="Token name, e.g. laptop" aria-label="Token name" class:list={[input, "sm:w-72"]} />
+      <button type="submit" class:list={[primary, "justify-center"]}>Create token</button>
+    </form>
+    <div class="overflow-x-auto rounded-m border border-line">
+      {
+        tokens.length === 0 ? (
+          <EmptyState title="No ingest tokens yet" />
+        ) : (
+          <table class="w-full border-collapse">
+            <thead>
+              <tr class="border-b border-fg">
+                <th scope="col" class={th}>Name</th>
+                <th scope="col" class={th}>Created</th>
+                <th scope="col" class={th}>Last used</th>
+                <th scope="col" class={th}>Status</th>
+                <th scope="col" class={th}><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody class="[&>tr:last-child>td]:border-b-0">
+              {tokens.map((t) => (
+                <tr class="transition-colors hover:bg-surface-hover">
+                  <td class:list={[td, "font-medium"]}>{t.name}</td>
+                  <td class={td}>{time(t.createdAt)}</td>
+                  <td class={td}>{time(t.lastUsedAt)}</td>
+                  <td class={td}>{t.revokedAt ? <Badge>Revoked</Badge> : <Badge tone="success">Active</Badge>}</td>
+                  <td class:list={[td, "text-right"]}>
+                    {!t.revokedAt && (
+                      <form method="post" action="/devices">
+                        <input type="hidden" name="intent" value="revoke-token" />
+                        <input type="hidden" name="id" value={t.id} />
+                        <button type="submit" class:list={[secondary, "text-danger"]}>Revoke</button>
+                      </form>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )
+      }
+    </div>
+  </Card>
+</App>
+
+<script>
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-copy]")) {
+    const source = button.parentElement?.querySelector("[data-copy-source]");
+    button.addEventListener("click", async () => {
+      if (!source?.textContent) return;
+      await navigator.clipboard.writeText(source.textContent.trim());
+      button.textContent = "Copied";
+      setTimeout(() => (button.textContent = "Copy"), 2000);
+    });
+  }
+</script>

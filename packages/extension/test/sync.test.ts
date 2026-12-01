@@ -67,6 +67,18 @@ describe("runSync", () => {
     expect(child?.parentSessionId).toBe("q-parent-id");
   });
 
+  test("drops the parent link when the parent file is missing", async () => {
+    const { deps, sent } = setup();
+    writeLines(join(deps.sessionsDir, "-w/2026_r/Gone.jsonl"), [
+      titleLine(),
+      sessionLine({ id: "c3", parentSession: "/missing/2026_r.jsonl" }),
+      assistantLine("g1"),
+    ]);
+    await runSync(deps);
+    const child = sent.flatMap((b) => b.sessions).find((s) => s.sessionId === "c3");
+    expect(child?.parentSessionId).toBeNull();
+  });
+
   test("second run sends only new lines", async () => {
     const { deps, sent, parent } = setup();
     await runSync(deps);

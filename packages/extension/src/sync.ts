@@ -31,7 +31,7 @@ function sessionIdResolver(state: SyncState): (path: string) => string | null {
   return (path) => {
     const known = state.files[path]?.sessionId;
     if (known) return known;
-    if (!existsSync(path)) return path;
+    if (!existsSync(path)) return path.includes("/") || path.endsWith(".jsonl") ? null : path;
     try {
       const head = parseHead(readHead(path));
       return typeof head === "object" ? head.sessionId : null;

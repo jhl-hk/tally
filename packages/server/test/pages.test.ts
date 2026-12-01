@@ -5,6 +5,8 @@ import { ingestBatch } from "../src/ingest";
 import { makeBatch, makeCall, makeSession, sessionCookie } from "./helpers";
 import { tempDbPath } from "./tmp";
 
+const OLD = "2020-01-01T00:00:00.000Z";
+const ALL = "range=custom&from=2020-01-01&to=2099-12-31";
 const SECRET = "p".repeat(64);
 let app: ReturnType<typeof createApp>;
 let cookie: string;
@@ -18,6 +20,7 @@ beforeAll(async () => {
       [
         makeCall({ sessionId: "s1", entryId: "a", ts: today }),
         makeCall({ sessionId: "s1", entryId: "b", ts: today, stopReason: "error", errorMessage: "rate limited <b>" }),
+        ...["c", "d", "e"].map((entryId) => makeCall({ sessionId: "s1", entryId, ts: OLD, model: "cheap-model", costTotal: 0.0001 })),
       ],
       "mac",
       [makeSession({ sessionId: "s1", title: "Fix <script>" })],
@@ -58,6 +61,21 @@ describe("pages", () => {
   test("analytics rejects an unknown dimension by falling back to model", async () => {
     const html = await (await get("/analytics?dim=bogus")).text();
     expect(html).toContain("claude-opus-5-5");
+  });
+  test("analytics sorts rows by the requested column", async () => {
+    const order = async (q: string) => {
+      const body = (await (await get(`/analytics?${ALL}&dim=model${q}`)).text()).split("<tbody>")[1] ?? "";
+      return body.indexOf("cheap-model") < body.indexOf("claude-opus-5-5") ? "cheap" : "claude";
+    };
+    expect(await order("")).toBe("claude");
+    expect(await order("&sort=calls")).toBe("cheap");
+    expect(await order("&sort=calls&dir=asc")).toBe("claude");
+    expect(await order("&sort=bogus")).toBe("claude");
+  });
+  test("analytics headers link to sorts and mark the current one", async () => {
+    const html = await (await get(`/analytics?${ALL}&dim=model&sort=calls`)).text();
+    expect(html).toContain("sort=input");
+    expect(html).toMatch(/<th[^>]*class="[^"]*sorted[^"]*"[^>]*><a[^>]*sort=calls[^>]*>Calls/);
   });
   test("sessions list escapes titles", async () => {
     const html = await (await get("/sessions")).text();

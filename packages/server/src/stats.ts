@@ -200,18 +200,29 @@ function byLocalDay(db: Database, f: Filters): Map<string, Raw> {
   return days;
 }
 
-export function groupBy(db: Database, f: Filters, dim: Dimension): Grouped[] {
+export type SortKey = "calls" | "input" | "output" | "cacheRead" | "cacheWrite" | "cacheHitRate" | "cost";
+export const SORT_KEYS: SortKey[] = ["calls", "input", "output", "cacheRead", "cacheWrite", "cacheHitRate", "cost"];
+export type SortDir = "asc" | "desc";
+
+/** Rows ordered by `sort` (descending unless `dir` is asc). Without a sort: days by date, others by cost. */
+export function groupBy(db: Database, f: Filters, dim: Dimension, sort?: SortKey, dir: SortDir = "desc"): Grouped[] {
+  let rows: Grouped[];
   if (dim === "day") {
-    return [...byLocalDay(db, f).entries()]
+    rows = [...byLocalDay(db, f).entries()]
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([day, raw]) => ({ key: day, label: day, ...derive(raw) }));
+  } else {
+    const k = KEY_SQL[dim];
+    const w = where(f);
+    rows = (
+      db
+        .query(`SELECT ${k.key} AS key, ${k.label} AS label, ${SUMS} ${FROM} ${w.sql} GROUP BY ${k.key} ORDER BY cost DESC, calls DESC`)
+        .all(...w.params) as (Raw & { key: string; label: string })[]
+    ).map((r) => derive(r));
   }
-  const k = KEY_SQL[dim];
-  const w = where(f);
-  const rows = db
-    .query(`SELECT ${k.key} AS key, ${k.label} AS label, ${SUMS} ${FROM} ${w.sql} GROUP BY ${k.key} ORDER BY cost DESC, calls DESC`)
-    .all(...w.params) as (Raw & { key: string; label: string })[];
-  return rows.map((r) => derive(r));
+  if (!sort) return rows;
+  const sign = dir === "asc" ? 1 : -1;
+  return rows.sort((a, b) => sign * ((a[sort] ?? -1) - (b[sort] ?? -1)));
 }
 
 export function daily(db: Database, f: Filters): { date: string; totalTokens: number; cost: number }[] {

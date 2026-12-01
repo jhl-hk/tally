@@ -18,6 +18,9 @@ import {
   filterOptions,
   groupBy,
   sessionDetail,
+  SORT_KEYS,
+  type SortDir,
+  type SortKey,
   sessionsList,
   totals,
 } from "./stats";
@@ -82,8 +85,19 @@ export function createApp(deps: AppDeps): Hono {
     const f = filters(c);
     const q = c.req.query("dim") as Dimension | undefined;
     const dim: Dimension = q && DIMENSIONS.includes(q) ? q : "model";
+    const s = c.req.query("sort") as SortKey | undefined;
+    const sort: SortKey | undefined = s && SORT_KEYS.includes(s) ? s : dim === "day" ? undefined : "cost";
+    const dir: SortDir = c.req.query("dir") === "asc" ? "asc" : "desc";
     return c.html(
-      <AnalyticsPage f={f} options={filterOptions(deps.db)} dim={dim} rows={groupBy(deps.db, f, dim)} days={daily(deps.db, f)} />,
+      <AnalyticsPage
+        f={f}
+        options={filterOptions(deps.db)}
+        dim={dim}
+        sort={sort}
+        dir={dir}
+        rows={groupBy(deps.db, f, dim, sort, dir)}
+        days={daily(deps.db, f)}
+      />,
     );
   });
 

@@ -78,6 +78,11 @@ describe("groupBy", () => {
     const rows = groupBy(db, f(), "model");
     expect(rows.find((r) => r.key === "gpt-5")?.calls).toBe(1);
   });
+  test("sorts by a whitelisted column", () => {
+    expect(groupBy(db, f(), "device", "calls").map((r) => r.label)).toEqual(["mac", "linux"]);
+    expect(groupBy(db, f(), "device", "calls", "asc").map((r) => r.label)).toEqual(["linux", "mac"]);
+    expect(groupBy(db, f(), "day", "calls").map((r) => r.key)).toEqual(["2026-12-01", "2026-11-29"]);
+  });
   test("by day in a time zone", () => {
     const rows = groupBy(db, f(), "day");
     expect(rows.map((r) => [r.key, r.calls])).toEqual([["2026-11-29", 1], ["2026-12-01", 3]]);

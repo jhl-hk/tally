@@ -1,6 +1,6 @@
 import type { Filters } from "../filters";
 import { fmtCost, fmtInt, fmtMs, fmtPct, fmtRate, fmtTime, fmtTokens } from "../format";
-import type { CallRow, Metrics, filterOptions } from "../stats";
+import type { CallRow, Metrics, SortDir, SortKey, filterOptions } from "../stats";
 
 type Options = ReturnType<typeof filterOptions>;
 
@@ -71,19 +71,51 @@ export function MetricCards({ m, active }: { m: Metrics; active?: { devices: num
   );
 }
 
-export function MetricsTable({ rows, keyHeader, link }: { rows: (Metrics & { key: string; label: string })[]; keyHeader: string; link?: (key: string) => string }) {
+const METRIC_COLUMNS: [SortKey, string][] = [
+  ["calls", "Calls"],
+  ["input", "Input"],
+  ["output", "Output"],
+  ["cacheRead", "Cache read"],
+  ["cacheWrite", "Cache write"],
+  ["cacheHitRate", "Hit rate"],
+  ["cost", "Cost"],
+];
+
+export interface TableSort {
+  key?: SortKey;
+  dir: SortDir;
+  href: (key: SortKey, dir: SortDir) => string;
+}
+
+export function MetricsTable({
+  rows,
+  keyHeader,
+  link,
+  sort,
+}: {
+  rows: (Metrics & { key: string; label: string })[];
+  keyHeader: string;
+  link?: (key: string) => string;
+  sort?: TableSort;
+}) {
   return (
     <table>
       <thead>
         <tr>
           <th>{keyHeader}</th>
-          <th>Calls</th>
-          <th>Input</th>
-          <th>Output</th>
-          <th>Cache read</th>
-          <th>Cache write</th>
-          <th>Hit rate</th>
-          <th>Cost</th>
+          {METRIC_COLUMNS.map(([key, title]) => {
+            if (!sort) return <th>{title}</th>;
+            const current = sort.key === key;
+            const next: SortDir = current && sort.dir === "desc" ? "asc" : "desc";
+            return (
+              <th class={current ? "sorted" : undefined}>
+                <a href={sort.href(key, next)}>
+                  {title}
+                  {current ? (sort.dir === "desc" ? " ↓" : " ↑") : ""}
+                </a>
+              </th>
+            );
+          })}
         </tr>
       </thead>
       <tbody>

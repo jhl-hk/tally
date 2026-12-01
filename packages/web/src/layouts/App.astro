@@ -1,0 +1,55 @@
+---
+import AppShell from "../components/AppShell.astro";
+import Toast from "../components/Toast.astro";
+import "../styles/theme.css";
+
+interface Props {
+  title: string;
+  path: string;
+}
+
+const { title, path } = Astro.props;
+
+const NAV = [
+  { href: "/", label: "Overview" },
+  { href: "/analytics", label: "Analytics" },
+  { href: "/sessions", label: "Sessions" },
+  { href: "/activity", label: "Activity" },
+  { href: "/devices", label: "Devices" },
+];
+
+const items = NAV.map((n) => ({
+  ...n,
+  active: n.href === "/sessions" ? path === "/sessions" || path.startsWith("/sessions/") : path === n.href,
+}));
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{`${title} · tally`}</title>
+    <script is:inline>
+      (() => {
+        let theme = null;
+        try {
+          theme = localStorage.getItem("tally-theme");
+        } catch {}
+        if (theme !== "light" && theme !== "dark") theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.dataset.theme = theme;
+        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        if (!document.cookie.split("; ").some((c) => c === "tz=" + encodeURIComponent(tz))) {
+          document.cookie = "tz=" + encodeURIComponent(tz) + "; path=/; max-age=31536000; samesite=lax";
+          location.reload();
+        }
+      })();
+    </script>
+  </head>
+  <body class="font-sans antialiased">
+    <AppShell items={items}>
+      <slot />
+    </AppShell>
+    <Toast />
+  </body>
+</html>

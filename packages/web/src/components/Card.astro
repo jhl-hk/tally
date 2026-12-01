@@ -1,0 +1,25 @@
+---
+interface Props {
+  title?: string;
+  meta?: string;
+  accent?: boolean;
+  class?: string;
+}
+
+const { title, meta, accent = false, class: className } = Astro.props;
+---
+
+<section class:list={["relative overflow-hidden rounded-m border border-line bg-surface", className]}>
+  {accent && <div aria-hidden="true" class="absolute inset-x-0 top-0 h-0.5 bg-linear-to-r from-chart-6 via-chart-1 to-accent" />}
+  {
+    (title || meta) && (
+      <header class="flex items-baseline justify-between gap-4 px-6 pt-5">
+        {title && <h2 class="type-title-3 min-w-0 break-words">{title}</h2>}
+        {meta && <span class="type-meta shrink-0 text-fg-muted">{meta}</span>}
+      </header>
+    )
+  }
+  <div class="px-6 py-5">
+    <slot />
+  </div>
+</section>

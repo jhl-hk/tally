@@ -1,0 +1,14 @@
+---
+import App from "../layouts/App.astro";
+import Gallery from "./Gallery.astro";
+
+// The route is only injected by the dev server; this guards against it ever being wired up elsewhere.
+if (!import.meta.env.DEV) return new Response(null, { status: 404 });
+---
+
+<App title="UI" path="/__ui">
+  <div class="grid gap-8">
+    <Gallery theme="light" />
+    <Gallery theme="dark" />
+  </div>
+</App>

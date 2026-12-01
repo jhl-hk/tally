@@ -1,0 +1,33 @@
+---
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends HTMLAttributes<"select"> {
+  /** Classes for the wrapper, which is the layout box. */
+  class?: string;
+}
+
+const { class: className, ...attrs } = Astro.props;
+---
+
+<span class:list={["relative inline-flex min-w-0", className]}>
+  <select
+    {...attrs}
+    class="h-9 w-full min-w-0 appearance-none truncate rounded-xs border border-line bg-surface pr-8 pl-3 type-body-sm text-fg transition-colors hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+  >
+    <slot />
+  </select>
+  <svg
+    class="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-fg-muted"
+    width="14"
+    height="14"
+    viewBox="0 0 16 16"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.6"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <path d="m4 6 4 4 4-4"></path>
+  </svg>
+</span>

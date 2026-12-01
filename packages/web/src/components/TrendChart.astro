@@ -1,0 +1,18 @@
+---
+interface Props {
+  days: { date: string; totalTokens: number; cost: number }[];
+}
+
+const { days } = Astro.props;
+const data = days.map(({ date, totalTokens, cost }) => ({ date, totalTokens, cost }));
+---
+
+<div
+  data-trend={JSON.stringify(data)}
+  class="min-h-[272px] w-full min-w-0 [&_.u-label]:font-medium [&_.u-legend]:type-body-sm [&_.u-legend]:mt-2 [&_.u-legend]:text-fg-muted [&_.u-value]:font-mono [&_.u-value]:text-fg"
+>
+</div>
+
+<script>
+  import "../scripts/chart";
+</script>

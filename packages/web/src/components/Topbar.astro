@@ -1,0 +1,26 @@
+---
+import ThemeToggle from "./ThemeToggle.astro";
+
+const iconButton =
+  "inline-flex size-9 items-center justify-center rounded-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+---
+
+<header class="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-line bg-canvas px-4 md:px-6">
+  <button type="button" data-drawer-toggle aria-label="Open navigation" aria-expanded="false" aria-controls="sidebar" class:list={[iconButton, "-ml-1.5 md:hidden"]}>
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+      <path d="M3.5 6h13M3.5 10h13M3.5 14h13"></path>
+    </svg>
+  </button>
+  <a href="/" class="type-title-3 rounded-xs px-1 text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">tally</a>
+  <div class="ml-auto flex items-center gap-1">
+    <ThemeToggle />
+    <form method="post" action="/auth/logout">
+      <button
+        type="submit"
+        class="type-label inline-flex h-9 items-center rounded-xs px-3 text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+      >
+        Log out
+      </button>
+    </form>
+  </div>
+</header>

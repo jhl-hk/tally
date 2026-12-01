@@ -1,0 +1,14 @@
+---
+interface Props {
+  title: string;
+  description?: string;
+}
+
+const { title, description } = Astro.props;
+---
+
+<div class="flex flex-col items-center justify-center px-6 py-12 text-center">
+  <p class="type-title-3">{title}</p>
+  {description && <p class="type-body mt-1 max-w-md text-fg-muted">{description}</p>}
+  <slot />
+</div>

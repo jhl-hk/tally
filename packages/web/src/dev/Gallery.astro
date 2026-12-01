@@ -1,0 +1,123 @@
+---
+import { parseFilters } from "@tally/server/filters";
+import Badge from "../components/Badge.astro";
+import Card from "../components/Card.astro";
+import DataTable, { type Column } from "../components/DataTable.astro";
+import EmptyState from "../components/EmptyState.astro";
+import FilterBar from "../components/FilterBar.astro";
+import MetricCard from "../components/MetricCard.astro";
+import PageHeader from "../components/PageHeader.astro";
+import TrendChart from "../components/TrendChart.astro";
+
+interface Props {
+  theme: "light" | "dark";
+}
+
+const { theme } = Astro.props;
+
+const filters = parseFilters({ range: "7d", model: "claude-opus-5-5" }, "UTC", Date.UTC(2026, 11, 2, 12));
+const customFilters = parseFilters({ range: "custom", from: "2026-11-20", to: "2026-12-02" }, "UTC", Date.UTC(2026, 11, 2, 12));
+const options = {
+  devices: [
+    { id: 1, label: "jhl-mbp" },
+    { id: 2, label: "build-box" },
+  ],
+  providers: ["anthropic", "openai"],
+  models: ["claude-opus-5-5", "gpt-6-codex"],
+  projects: ["tally", "nix-config"],
+  purposes: ["main", "title", "compaction"],
+};
+
+const days = Array.from({ length: 14 }, (_, i) => {
+  const date = new Date(Date.UTC(2026, 10, 19 + i)).toISOString().slice(0, 10);
+  const totalTokens = Math.round(1_200_000 + Math.sin(i / 2) * 600_000 + i * 90_000);
+  return { date, totalTokens, cost: Math.round(totalTokens * 0.0000042 * (1 + 0.45 * Math.cos(i / 1.5)) * 100) / 100 };
+});
+
+const metrics: [string, string, string?][] = [
+  ["Total tokens", "24,381,902", "+12% vs previous 7 days"],
+  ["Calls", "3,412"],
+  ["Cost", "$102.44"],
+  ["Cache hit rate", "91.3%", "Cache read / input"],
+];
+
+const modelColumns: Column[] = [
+  { key: "label", label: "Model", href: (r) => `/analytics?model=${encodeURIComponent(String(r.label))}`, sortHref: "?sort=label&dir=asc" },
+  { key: "calls", label: "Calls", numeric: true, sortHref: "?sort=calls&dir=asc", sorted: "desc" },
+  { key: "input", label: "Input", numeric: true, sortHref: "?sort=input&dir=desc" },
+  { key: "output", label: "Output", numeric: true },
+  { key: "cacheRead", label: "Cache read", numeric: true },
+  { key: "cacheWrite", label: "Cache write", numeric: true },
+  { key: "hitRate", label: "Hit rate", numeric: true },
+  { key: "cost", label: "Cost", numeric: true },
+];
+const modelRows = [
+  { label: "claude-opus-5-5", calls: "2,104", input: "1.2M", output: "381.4K", cacheRead: "18.9M", cacheWrite: "1.1M", hitRate: "93.8%", cost: "$84.12" },
+  { label: "gpt-6-codex", calls: "1,021", input: "842.0K", output: "112.9K", cacheRead: "2.1M", cacheWrite: "0", hitRate: "71.4%", cost: "$15.03" },
+  { label: "claude-haiku-5", calls: "287", input: "91.3K", output: "12.0K", cacheRead: "0", cacheWrite: "0", hitRate: "0.0%", cost: "$0.29" },
+];
+
+const callColumns: Column[] = [
+  { key: "time", label: "Time" },
+  { key: "model", label: "Model" },
+  { key: "agent", label: "Agent", badge: (r) => (r.agent === "sub" ? "info" : "neutral") },
+  { key: "output", label: "Output", numeric: true },
+  { key: "status", label: "Status", wrap: true, cellClass: (r) => (r.error ? "text-danger" : undefined) },
+];
+const callRows = [
+  { time: "12-02 09:41:07", model: "claude-opus-5-5", agent: "main", output: "1,204", status: "stop" },
+  { time: "12-02 09:40:51", model: "claude-opus-5-5", agent: "sub", output: "88", status: "tool_use" },
+  {
+    time: "12-02 09:38:12",
+    model: "gpt-6-codex",
+    agent: "sub",
+    output: "0",
+    error: true,
+    status: "429 Too Many Requests: rate limit exceeded for organization, retry after 31 seconds",
+  },
+];
+---
+
+<section data-theme={theme} class="rounded-m border border-line-strong bg-canvas p-4 text-fg md:p-8">
+  <PageHeader
+    title={`Components · ${theme}`}
+    description="Every shell component with sample data. A long description wraps without pushing the actions off screen on narrow viewports."
+  >
+    <Fragment slot="actions">
+      <Badge tone="info">Preview</Badge>
+      <a href="?notice=devices-merged" class="type-label inline-flex h-9 items-center rounded-xs border border-line px-3 hover:bg-surface-hover">Show toast</a>
+    </Fragment>
+  </PageHeader>
+
+  <FilterBar filters={filters} options={options} hidden={{ dimension: "model" }} />
+  <FilterBar filters={customFilters} options={options} />
+
+  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    {metrics.map(([label, value, hint]) => <MetricCard label={label} value={value} hint={hint} />)}
+  </div>
+
+  <div class="mt-6 grid gap-6">
+    <Card title="Tokens and cost" meta="Last 14 days" accent>
+      <TrendChart days={days} />
+    </Card>
+
+    <DataTable columns={modelColumns} rows={modelRows} />
+    <DataTable columns={callColumns} rows={callRows} />
+    <DataTable columns={modelColumns} rows={[]} empty="No calls in this range" />
+
+    <div class="grid gap-4 md:grid-cols-2">
+      <Card title="Badges">
+        <div class="flex flex-wrap gap-2">
+          <Badge>neutral</Badge>
+          <Badge tone="success">active</Badge>
+          <Badge tone="warning">stale</Badge>
+          <Badge tone="danger">revoked</Badge>
+          <Badge tone="info">sub</Badge>
+        </div>
+      </Card>
+      <Card>
+        <EmptyState title="No devices yet" description="Install the omp extension and create an ingest token to start syncing." />
+      </Card>
+    </div>
+  </div>
+</section>

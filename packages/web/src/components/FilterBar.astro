@@ -1,0 +1,79 @@
+---
+import type { Filters, Range } from "@tally/server/filters";
+import type { filterOptions } from "@tally/server/stats";
+import Select from "./Select.astro";
+
+interface Props {
+  filters: Filters;
+  options: ReturnType<typeof filterOptions>;
+  /** Extra query parameters to keep on submit (e.g. dimension, sort). */
+  hidden?: Record<string, string>;
+}
+
+const { filters: f, options, hidden = {} } = Astro.props;
+
+const RANGES: [Range, string][] = [
+  ["today", "Today"],
+  ["7d", "Last 7 days"],
+  ["30d", "Last 30 days"],
+  ["custom", "Custom"],
+];
+
+const pairs = (xs: string[]): [string, string][] => xs.map((x) => [x, x]);
+const selects: { name: string; label: string; all: string; value?: string; items: [string, string][] }[] = [
+  { name: "device", label: "Device", all: "All devices", value: f.device?.toString(), items: options.devices.map((d) => [String(d.id), d.label]) },
+  { name: "provider", label: "Provider", all: "All providers", value: f.provider, items: pairs(options.providers) },
+  { name: "model", label: "Model", all: "All models", value: f.model, items: pairs(options.models) },
+  { name: "project", label: "Project", all: "All projects", value: f.project, items: pairs(options.projects) },
+  { name: "agentType", label: "Agent", all: "All agents", value: f.agentType, items: [["main", "Main"], ["sub", "Subagent"]] },
+  { name: "purpose", label: "Purpose", all: "All purposes", value: f.purpose, items: pairs(options.purposes) },
+];
+
+const dateInput =
+  "h-9 min-w-0 rounded-xs border border-line bg-surface px-3 type-body-sm text-fg transition-colors hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+const custom = f.range === "custom";
+---
+
+<form method="get" data-filter-bar class="mb-6 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+  {Object.entries(hidden).map(([k, v]) => <input type="hidden" name={k} value={v} />)}
+  <Select name="range" aria-label="Range" data-range class="col-span-2 sm:col-span-1">
+    {RANGES.map(([v, label]) => <option value={v} selected={v === f.range}>{label}</option>)}
+  </Select>
+  <div data-custom-range hidden={!custom} class="col-span-2 grid grid-cols-2 gap-2 sm:col-span-1 sm:flex sm:items-center">
+    <input type="date" name="from" aria-label="From" value={f.fromDate} disabled={!custom} class={dateInput} />
+    <input type="date" name="to" aria-label="To" value={f.toDate} disabled={!custom} class={dateInput} />
+  </div>
+  {
+    selects.map((s) => (
+      <Select name={s.name} aria-label={s.label} class="sm:max-w-56">
+        <option value="">{s.all}</option>
+        {s.items.map(([v, label]) => (
+          <option value={v} selected={v === s.value}>
+            {label}
+          </option>
+        ))}
+      </Select>
+    ))
+  }
+  <button
+    type="submit"
+    class="col-span-2 h-9 rounded-xs bg-accent px-4 type-label text-black transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas sm:col-span-1"
+  >
+    Apply
+  </button>
+</form>
+
+<script>
+  for (const form of document.querySelectorAll<HTMLFormElement>("[data-filter-bar]")) {
+    const range = form.querySelector<HTMLSelectElement>("[data-range]");
+    const box = form.querySelector<HTMLElement>("[data-custom-range]");
+    if (!range || !box) continue;
+    const sync = () => {
+      const custom = range.value === "custom";
+      box.hidden = !custom;
+      for (const input of box.querySelectorAll("input")) input.disabled = !custom;
+    };
+    range.addEventListener("change", sync);
+    sync();
+  }
+</script>

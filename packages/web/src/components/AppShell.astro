@@ -1,0 +1,54 @@
+---
+import Sidebar from "./Sidebar.astro";
+import Topbar from "./Topbar.astro";
+
+interface Props {
+  items: { href: string; label: string; active: boolean }[];
+}
+
+const { items } = Astro.props;
+---
+
+<div data-shell data-drawer="closed" class="group/shell min-h-dvh bg-canvas text-fg">
+  <Topbar />
+  <div class="flex">
+    <div
+      data-drawer-backdrop
+      aria-hidden="true"
+      class="fixed inset-0 z-30 bg-black/40 opacity-0 pointer-events-none transition-opacity duration-200 group-data-[drawer=open]/shell:opacity-100 group-data-[drawer=open]/shell:pointer-events-auto md:hidden"
+    >
+    </div>
+    <Sidebar items={items} />
+    <main class="min-w-0 flex-1 px-4 py-8 md:px-6 lg:px-8">
+      <div class="mx-auto w-full max-w-7xl">
+        <slot />
+      </div>
+    </main>
+  </div>
+</div>
+
+<script>
+  const shell = document.querySelector<HTMLElement>("[data-shell]");
+  if (shell) {
+    const toggle = shell.querySelector<HTMLButtonElement>("[data-drawer-toggle]");
+    const drawer = shell.querySelector<HTMLElement>("[data-drawer]");
+    const desktop = matchMedia("(min-width: 48rem)");
+    const set = (open: boolean) => {
+      shell.dataset.drawer = open ? "open" : "closed";
+      toggle?.setAttribute("aria-expanded", String(open));
+      // The off-canvas drawer stays out of the tab order while closed.
+      if (drawer) drawer.inert = !open && !desktop.matches;
+      if (open) drawer?.querySelector<HTMLElement>("a")?.focus();
+    };
+    set(false);
+    toggle?.addEventListener("click", () => set(shell.dataset.drawer !== "open"));
+    shell.querySelector("[data-drawer-backdrop]")?.addEventListener("click", () => set(false));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && shell.dataset.drawer === "open") {
+        set(false);
+        toggle?.focus();
+      }
+    });
+    desktop.addEventListener("change", () => set(false));
+  }
+</script>

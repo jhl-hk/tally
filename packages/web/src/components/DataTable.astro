@@ -1,0 +1,103 @@
+---
+import Badge, { type Tone } from "./Badge.astro";
+import EmptyState from "./EmptyState.astro";
+
+type Row = Record<string, unknown>;
+
+export interface Column {
+  key: string;
+  label: string;
+  numeric?: boolean;
+  /** Wraps the cell value in a link. */
+  href?: (row: Row) => string;
+  /** Makes the header a link (e.g. the next sort order). */
+  sortHref?: string;
+  sorted?: "asc" | "desc";
+  /** Renders the cell value as a Badge with this tone. */
+  badge?: (row: Row) => Tone;
+  /** Extra classes for one body cell, e.g. `text-danger`. */
+  cellClass?: (row: Row) => string | undefined;
+  /** Lets long text wrap (cells are single-line by default). */
+  wrap?: boolean;
+}
+
+interface Props {
+  columns: Column[];
+  rows: Row[];
+  empty?: string;
+}
+
+const { columns, rows, empty = "No data for this range" } = Astro.props;
+
+const text = (v: unknown): string => (v === null || v === undefined ? "" : String(v));
+const arrow = (c: Column): string => (c.sorted === "asc" ? "↑" : c.sorted === "desc" ? "↓" : "");
+---
+
+<div class="overflow-x-auto rounded-m border border-line bg-surface">
+  {
+    rows.length === 0 ? (
+      <EmptyState title={empty} />
+    ) : (
+      <table class="w-full border-collapse">
+        <thead>
+          <tr class="border-b border-fg">
+            {columns.map((c) => (
+              <th
+                scope="col"
+                aria-sort={c.sorted === "asc" ? "ascending" : c.sorted === "desc" ? "descending" : undefined}
+                class:list={["type-meta h-10 whitespace-nowrap px-4 font-medium text-fg-muted", c.numeric ? "text-right" : "text-left"]}
+              >
+                {c.sortHref ? (
+                  <a
+                    href={c.sortHref}
+                    class:list={[
+                      "inline-flex items-center gap-1 rounded-xs transition-colors hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+                      c.sorted && "text-fg",
+                    ]}
+                  >
+                    {c.label}
+                    {c.sorted && <span aria-hidden="true">{arrow(c)}</span>}
+                  </a>
+                ) : (
+                  c.label
+                )}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody class="[&>tr:last-child>td]:border-b-0">
+          {rows.map((row) => (
+            <tr class="transition-colors hover:bg-surface-hover">
+              {columns.map((c) => {
+                const value = text(row[c.key]);
+                return (
+                  <td
+                    class:list={[
+                      "h-11 border-b border-line px-4",
+                      c.wrap ? "min-w-64 py-2.5" : "whitespace-nowrap",
+                      c.numeric ? "type-data text-right" : "type-body",
+                      c.cellClass?.(row),
+                    ]}
+                  >
+                    {c.href ? (
+                      <a
+                        href={c.href(row)}
+                        class="rounded-xs font-medium text-fg underline decoration-line-strong underline-offset-4 transition-colors hover:decoration-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                      >
+                        {value}
+                      </a>
+                    ) : c.badge && value ? (
+                      <Badge tone={c.badge(row)}>{value}</Badge>
+                    ) : (
+                      value
+                    )}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    )
+  }
+</div>

@@ -1,0 +1,19 @@
+---
+export type Tone = "neutral" | "success" | "warning" | "danger" | "info";
+
+interface Props {
+  tone?: Tone;
+}
+
+const TONES: Record<Tone, string> = {
+  neutral: "bg-inset text-fg-muted",
+  success: "bg-success-bg text-success",
+  warning: "bg-warning-bg text-warning",
+  danger: "bg-danger-bg text-danger",
+  info: "bg-info-bg text-info",
+};
+
+const { tone = "neutral" } = Astro.props;
+---
+
+<span class:list={["type-meta inline-flex items-center whitespace-nowrap rounded-xs px-2 py-0.5", TONES[tone]]}><slot /></span>

@@ -44,6 +44,8 @@ Session JSONL files under `~/.omp/agent/sessions/**/*.jsonl`, scanned recursivel
 - Records taken:
   - `type: "message"` entries with `role: "assistant"` and a `usage` object. `agent_type` is `main`, or `sub` for nested files. `purpose` is `chat`.
   - Every `type: "model_usage"` entry. `purpose` is the entry's `purpose` (e.g. `compaction:*`, `title`, `cache-warm`, `memory:*`, `commit:message`).
+- Entries whose `timestamp` is earlier than the session header `timestamp` are skipped.
+- A header with `continuationOf` is a continuation session: `agent_type` is `main` and `parent_session_id` is null.
 - Records skipped: `usage` inside tool results (`task`, `web_search`, `eval`). These duplicate a subagent file or a `model_usage` entry.
 - Line 1 of a file is a `title` record. omp rewrites it in place (padded to a fixed size), so the title is re-read on every scan and a changed title resends the session record.
 - Line 2 is the `session` header: `id`, `cwd`, `timestamp`, `parentSession`.

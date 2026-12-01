@@ -14,7 +14,12 @@ describe("parseHead", () => {
       startedAt: "2026-12-01T04:44:01.552Z",
       title: "chiyoda-3d",
       parentSessionPath: null,
+      continuationOf: null,
     });
+  });
+  test("reads continuationOf", () => {
+    const head = parseHead(`${titleLine()}\n${sessionLine({ id: "c", parentSession: "p", continuationOf: "p" })}\n`);
+    expect(head).toMatchObject({ continuationOf: "p" });
   });
   test("reads parentSession path", () => {
     const head = parseHead(`${titleLine()}\n${sessionLine({ id: "c", parentSession: "/s/p.jsonl" })}\n`);

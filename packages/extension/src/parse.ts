@@ -7,6 +7,7 @@ export interface SessionHeader {
   startedAt: string;
   title: string;
   parentSessionPath: string | null;
+  continuationOf: string | null;
 }
 
 type Json = Record<string, unknown>;
@@ -52,6 +53,7 @@ export function parseHead(head: string): SessionHeader | "not-session" | "incomp
         startedAt: text(obj.timestamp, new Date(0).toISOString()),
         title: title || text(obj.title),
         parentSessionPath: typeof obj.parentSession === "string" ? obj.parentSession : null,
+        continuationOf: typeof obj.continuationOf === "string" ? obj.continuationOf : null,
       };
     }
     return "not-session";

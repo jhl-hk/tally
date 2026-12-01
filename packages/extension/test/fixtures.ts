@@ -4,14 +4,21 @@ import { dirname } from "node:path";
 export const titleLine = (title = ""): string =>
   JSON.stringify({ type: "title", v: 1, title, updatedAt: "2026-12-01T04:44:23.181Z", pad: " ".repeat(40) });
 
-export const sessionLine = (o: { id: string; cwd?: string; parentSession?: string }): string =>
+export const sessionLine = (o: {
+  id: string;
+  cwd?: string;
+  parentSession?: string;
+  continuationOf?: string;
+  timestamp?: string;
+}): string =>
   JSON.stringify({
     type: "session",
     version: 3,
     id: o.id,
-    timestamp: "2026-12-01T04:44:01.552Z",
+    timestamp: o.timestamp ?? "2026-12-01T04:44:01.552Z",
     cwd: o.cwd ?? "/work/proj",
     ...(o.parentSession ? { parentSession: o.parentSession } : {}),
+    ...(o.continuationOf ? { continuationOf: o.continuationOf } : {}),
   });
 
 export const assistantLine = (id: string, usage: Record<string, unknown> = {}): string =>

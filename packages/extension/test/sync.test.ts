@@ -55,6 +55,18 @@ describe("runSync", () => {
     expect(sent[0]?.hostname).toBe("mac");
   });
 
+  test("resolves a bare-id parentSession to that id", async () => {
+    const { deps, sent } = setup();
+    writeLines(join(deps.sessionsDir, "-w/2026_q/Bare.jsonl"), [
+      titleLine(),
+      sessionLine({ id: "c2", parentSession: "q-parent-id" }),
+      assistantLine("b1"),
+    ]);
+    await runSync(deps);
+    const child = sent.flatMap((b) => b.sessions).find((s) => s.sessionId === "c2");
+    expect(child?.parentSessionId).toBe("q-parent-id");
+  });
+
   test("second run sends only new lines", async () => {
     const { deps, sent, parent } = setup();
     await runSync(deps);

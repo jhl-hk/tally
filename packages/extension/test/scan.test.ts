@@ -54,6 +54,25 @@ describe("scanFile", () => {
     expect(scan?.session?.parentSessionId).toBe("parent-id");
   });
 
+  test("skips copied entries older than the session header", () => {
+    const path = join(tempDir(), "s.jsonl");
+    writeLines(path, [
+      titleLine(),
+      sessionLine({ id: "s1", timestamp: "2026-12-01T04:44:20.000Z" }),
+      modelUsageLine("m1"),
+      assistantLine("a1"),
+    ]);
+    expect(scanFile(path, undefined, opts)?.calls.map((c) => c.entryId)).toEqual(["a1"]);
+  });
+
+  test("tags continuation sessions as main without a parent", () => {
+    const path = join(tempDir(), "c.jsonl");
+    writeLines(path, [titleLine(), sessionLine({ id: "c1", parentSession: "p0", continuationOf: "p0" }), assistantLine("a1")]);
+    const scan = scanFile(path, undefined, opts);
+    expect(scan?.calls[0]?.agentType).toBe("main");
+    expect(scan?.session?.parentSessionId).toBeNull();
+  });
+
   test("marks non-session files as skipped", () => {
     const path = join(tempDir(), "changes.jsonl");
     writeLines(path, ['{"type":"change","at":1}', '{"type":"change","at":2}']);

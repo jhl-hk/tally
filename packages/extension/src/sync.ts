@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { parseHead, readHead } from "./parse";
 import { type FileScan, listSessionFiles, scanFile } from "./scan";
 import { acquireLock, LOCK_STALE_MS, loadState, saveState, type SyncState } from "./state";
@@ -30,6 +31,7 @@ function sessionIdResolver(state: SyncState): (path: string) => string | null {
   return (path) => {
     const known = state.files[path]?.sessionId;
     if (known) return known;
+    if (!existsSync(path)) return path;
     try {
       const head = parseHead(readHead(path));
       return typeof head === "object" ? head.sessionId : null;

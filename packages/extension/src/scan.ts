@@ -38,7 +38,9 @@ export function scanFile(path: string, prev: FileState | undefined, opts: ScanOp
   if (statSync(path).size < offset) offset = 0;
   const { lines, nextOffset } = readCompleteLines(path, offset);
 
-  const agentType = head.parentSessionPath ? "sub" : "main";
+  const parentPath = head.continuationOf === null ? head.parentSessionPath : null;
+  const agentType = parentPath ? "sub" : "main";
+  const startedAt = Date.parse(head.startedAt);
   const calls: CallRecord[] = [];
   let badLines = 0;
   for (const line of lines) {
@@ -51,14 +53,14 @@ export function scanFile(path: string, prev: FileState | undefined, opts: ScanOp
       continue;
     }
     const call = entryToCall(entry, head.sessionId, agentType);
-    if (call) calls.push(call);
+    if (call && !(Date.parse(call.ts) < startedAt)) calls.push(call);
   }
 
   const needsSession = calls.length > 0 || prev?.sessionId === undefined || prev.title !== head.title;
   const session: SessionRecord | null = needsSession
     ? {
         sessionId: head.sessionId,
-        parentSessionId: head.parentSessionPath ? opts.resolveSessionId(head.parentSessionPath) : null,
+        parentSessionId: parentPath ? opts.resolveSessionId(parentPath) : null,
         project: opts.hashProject ? createHash("sha256").update(head.cwd).digest("hex") : head.cwd,
         title: head.title,
         startedAt: head.startedAt,

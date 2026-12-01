@@ -9,6 +9,7 @@ import { makeBatch, makeCall, makeSession, sessionCookie } from "../../server/te
 const WEB = join(import.meta.dir, "..");
 const AID = "aid-owner";
 const TITLE = "<script>alert(1)</script>";
+const ALL = "range=custom&from=2020-01-01&to=2099-12-31";
 
 let dir: string;
 let server: Subprocess;
@@ -19,8 +20,15 @@ function get(path: string, auth = true): Promise<Response> {
   return fetch(base + path, { redirect: "manual", headers: auth ? { cookie } : {} });
 }
 
-function post(path: string, fields: Record<string, string>): Promise<Response> {
-  return fetch(base + path, { method: "POST", redirect: "manual", headers: { cookie }, body: new URLSearchParams(fields) });
+function post(path: string, fields: Record<string, string>, auth = true): Promise<Response> {
+  return fetch(base + path, { method: "POST", redirect: "manual", headers: auth ? { cookie } : {}, body: new URLSearchParams(fields) });
+}
+
+function freePort(): number {
+  const probe = Bun.serve({ port: 0, fetch: () => new Response() });
+  const port = probe.port as number;
+  probe.stop(true);
+  return port;
 }
 
 /** Polls the child process: it exposes no readiness signal other than answering HTTP. */
@@ -33,6 +41,9 @@ async function waitReady(): Promise<void> {
   }
   throw new Error("server did not start");
 }
+
+/** Body of the first table on the page. */
+const tbody = (html: string) => html.split("<tbody")[1] ?? "";
 
 beforeAll(async () => {
   const build = Bun.spawnSync(["bunx", "--bun", "astro", "build"], { cwd: WEB, stdout: "ignore", stderr: "pipe" });
@@ -47,18 +58,28 @@ beforeAll(async () => {
   ingestBatch(
     db,
     makeBatch(
-      [makeCall({ sessionId: "s1", entryId: "e1", ts }), makeCall({ sessionId: "s2", entryId: "e2", ts, model: "gpt-x" })],
+      [
+        makeCall({ sessionId: "s1", entryId: "e1", ts }),
+        makeCall({ sessionId: "s1", entryId: "e4", ts, stopReason: "error", errorMessage: "rate limited by upstream" }),
+        makeCall({ sessionId: "s2", entryId: "e2", ts, model: "gpt-x" }),
+      ],
       "mac",
       [makeSession({ sessionId: "s1", startedAt: ts }), makeSession({ sessionId: "s2", startedAt: ts, title: TITLE })],
     ),
   );
-  ingestBatch(db, makeBatch([makeCall({ sessionId: "s3", entryId: "e3", ts })], "linux"));
+  ingestBatch(
+    db,
+    makeBatch(
+      ["e3", "e5", "e6"].map((entryId) => makeCall({ sessionId: "s3", entryId, ts, model: "cheap-model", costTotal: 0.0001 })),
+      "linux",
+    ),
+  );
   cookie = await sessionCookie(getSessionSecret(db), AID);
   db.close();
 
-  const port = 20000 + Math.floor(Math.random() * 20000);
+  const port = freePort();
   base = `http://127.0.0.1:${port}`;
-  server = Bun.spawn(["bun", "dist/server/entry.mjs"], {
+  server = Bun.spawn(["bun", "start.ts"], {
     cwd: WEB,
     stdout: "ignore",
     stderr: "inherit",
@@ -83,6 +104,42 @@ afterAll(async () => {
   if (dir) rmSync(dir, { recursive: true, force: true });
 });
 
+describe("start script", () => {
+  test("exits 1 with the missing variables when the environment is empty", async () => {
+    const proc = Bun.spawn(["bun", "start.ts"], { cwd: WEB, stdout: "ignore", stderr: "pipe", env: { PATH: process.env.PATH ?? "" } });
+    const timer = setTimeout(() => proc.kill(), 5000);
+    const code = await proc.exited;
+    clearTimeout(timer);
+    expect(code).toBe(1);
+    expect(await new Response(proc.stderr).text()).toContain(
+      "tally: missing environment variables: OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, TALLY_BASE_URL, TALLY_ALLOWED_AID",
+    );
+  });
+
+  test("exits 1 when the database cannot be opened", async () => {
+    const proc = Bun.spawn(["bun", "start.ts"], {
+      cwd: WEB,
+      stdout: "ignore",
+      stderr: "pipe",
+      env: {
+        PATH: process.env.PATH ?? "",
+        OIDC_ISSUER: "https://issuer.invalid",
+        OIDC_CLIENT_ID: "client",
+        OIDC_CLIENT_SECRET: "secret",
+        TALLY_BASE_URL: "http://127.0.0.1",
+        TALLY_ALLOWED_AID: AID,
+        // A path below a regular file can never be created.
+        TALLY_DB_PATH: join(WEB, "package.json", "tally.db"),
+      },
+    });
+    const timer = setTimeout(() => proc.kill(), 5000);
+    const code = await proc.exited;
+    clearTimeout(timer);
+    expect(code).toBe(1);
+    expect(await new Response(proc.stderr).text()).toContain("tally: cannot open database");
+  });
+});
+
 describe("middleware", () => {
   test("redirects unauthenticated page requests to login", async () => {
     for (const path of ["/", "/analytics", "/sessions", "/devices"]) {
@@ -90,6 +147,12 @@ describe("middleware", () => {
       expect(res.status).toBe(302);
       expect(res.headers.get("location")).toBe("/auth/login");
     }
+  });
+
+  test("redirects an unauthenticated form post to login", async () => {
+    const res = await post("/devices", { intent: "create-token", name: "x" }, false);
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("/auth/login");
   });
 
   test("rejects a cookie for another account", async () => {
@@ -110,28 +173,73 @@ describe("middleware", () => {
 });
 
 describe("pages", () => {
-  const pages: [string, string][] = [
-    ["/", "Overview"],
-    ["/analytics", "Analytics"],
-    ["/activity", "Activity"],
-    ["/sessions", "Sessions"],
-    ["/sessions/s1", "Alpha work"],
-    ["/devices", "linux"],
-  ];
-  for (const [path, text] of pages) {
-    test(`${path} renders`, async () => {
-      const res = await get(path);
-      expect(res.status).toBe(200);
-      expect(await res.text()).toContain(text);
-    });
-  }
+  test("overview shows the seeded totals", async () => {
+    const res = await get(`/?${ALL}`);
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain("Total tokens");
+    expect(html).toContain("6,300");
+    expect(html).toContain("$0.0123");
+  });
 
-  test("unknown session renders not found", async () => {
-    expect(await (await get("/sessions/nope")).text()).toContain("Session not found");
+  test("analytics shows the requested dimension", async () => {
+    const html = await (await get(`/analytics?${ALL}&dim=device`)).text();
+    expect(html).toContain("Analytics");
+    expect(tbody(html)).toContain("linux");
+  });
+
+  test("analytics falls back to model for an unknown dimension", async () => {
+    const body = tbody(await (await get(`/analytics?${ALL}&dim=bogus`)).text());
+    expect(body).toContain("claude-opus-5-5");
+    expect(body).toContain("cheap-model");
+  });
+
+  test("analytics sorts rows", async () => {
+    const first = async (q: string) => {
+      const body = tbody(await (await get(`/analytics?${ALL}&dim=model${q}`)).text());
+      return body.indexOf("cheap-model") < body.indexOf("claude-opus-5-5") ? "cheap" : "claude";
+    };
+    expect(await first("")).toBe("claude");
+    expect(await first("&sort=calls")).toBe("cheap");
+    expect(await first("&sort=calls&dir=asc")).toBe("claude");
+    expect(await first("&sort=bogus")).toBe("claude");
+  });
+
+  test("activity shows a seeded error", async () => {
+    const html = await (await get(`/activity?${ALL}`)).text();
+    expect(html).toContain("Activity");
+    expect(html).toContain("rate limited by upstream");
+  });
+
+  test("sessions lists seeded sessions", async () => {
+    const html = await (await get(`/sessions?${ALL}`)).text();
+    expect(html).toContain("Sessions");
+    expect(html).toContain("Alpha work");
+  });
+
+  test("session detail lists its calls", async () => {
+    const res = await get("/sessions/s1");
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain("Alpha work");
+    expect(html).toContain("rate limited by upstream");
+  });
+
+  test("unknown session is 404", async () => {
+    const res = await get("/sessions/nope");
+    expect(res.status).toBe(404);
+    expect(await res.text()).toContain("Session not found");
+  });
+
+  test("devices lists seeded devices", async () => {
+    const html = await (await get("/devices")).text();
+    expect(html).toContain("Ingest tokens");
+    expect(html).toContain("linux");
+    expect(html).toContain("mac");
   });
 
   test("escapes session titles", async () => {
-    for (const path of ["/sessions", "/sessions/s2"]) {
+    for (const path of [`/sessions?${ALL}`, "/sessions/s2"]) {
       const html = await (await get(path)).text();
       expect(html).not.toContain(TITLE);
       expect(html).toContain("&lt;script&gt;");
@@ -140,23 +248,50 @@ describe("pages", () => {
 });
 
 describe("devices forms", () => {
-  test("rename, create token, revoke token", async () => {
-    const html = await (await get("/devices")).text();
-    const id = html.match(/name="intent" value="rename"\s*\/?>\s*<input type="hidden" name="id" value="(\d+)"/)?.[1];
+  const deviceIds = async () =>
+    [...(await (await get("/devices")).text()).matchAll(/value="rename"\s*\/?>\s*<input type="hidden" name="id" value="(\d+)"/g)].map(
+      (m) => m[1] as string,
+    );
+
+  test("rename", async () => {
+    const [id] = await deviceIds();
     expect(id).toBeDefined();
-
-    const renamed = await post("/devices", { intent: "rename", id: id as string, label: "Laptop" });
-    expect(renamed.status).toBe(303);
+    expect((await post("/devices", { intent: "rename", id: id as string, label: "Laptop" })).status).toBe(303);
     expect(await (await get("/devices")).text()).toContain('value="Laptop"');
+  });
 
+  test("created token ingests until revoked", async () => {
     const created = await post("/devices", { intent: "create-token", name: "ci-token" });
     expect(created.status).toBe(200);
-    expect(await created.text()).toContain("ci-token");
+    const token = (await created.text()).match(/tly_[A-Za-z0-9_-]+/)?.[0];
+    expect(token).toBeDefined();
+
+    const ingest = () =>
+      fetch(`${base}/api/ingest`, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+        body: JSON.stringify(makeBatch([makeCall({ sessionId: "s9", entryId: "z" })], "ci-box")),
+      });
+    expect((await ingest()).status).toBe(200);
 
     const tokenId = (await (await get("/devices")).text()).match(/value="revoke-token"\s*\/?>\s*<input type="hidden" name="id" value="(\d+)"/)?.[1];
     expect(tokenId).toBeDefined();
     expect((await post("/devices", { intent: "revoke-token", id: tokenId as string })).status).toBe(303);
+    expect((await ingest()).status).toBe(401);
+  });
 
+  test("merge", async () => {
+    const ids = await deviceIds();
+    expect(ids.length).toBeGreaterThanOrEqual(2);
+    const [a, b] = ids as [string, string];
+    const self = await post("/devices", { intent: "merge", id: a, target: a });
+    expect(self.status).toBe(400);
+    expect(await self.text()).toContain("Merge failed: cannot merge a device into itself");
+    expect((await post("/devices", { intent: "merge", id: b, target: a })).status).toBe(303);
+    expect(await deviceIds()).toHaveLength(ids.length - 1);
+  });
+
+  test("rejects invalid forms", async () => {
     expect((await post("/devices", { intent: "create-token", name: " " })).status).toBe(400);
     expect((await post("/devices", { intent: "bogus" })).status).toBe(400);
   });

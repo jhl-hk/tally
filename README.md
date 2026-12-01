@@ -1,0 +1,55 @@
+# tally
+
+Personal AI usage analytics across devices. Source: omp session files.
+
+## Server
+
+Environment:
+
+| name | value |
+|---|---|
+| `OIDC_ISSUER` | `https://passport-api.jianyuelab.co/account/oauth` |
+| `OIDC_CLIENT_ID` | Passport OAuth client id |
+| `OIDC_CLIENT_SECRET` | Passport OAuth client secret |
+| `TALLY_BASE_URL` | public URL, e.g. `https://tally.example.com` |
+| `TALLY_ALLOWED_AID` | the only account allowed to log in |
+
+Passport client redirect URI: `<TALLY_BASE_URL>/auth/callback`.
+
+```sh
+docker build -t tally .
+docker run -d --name tally -p 3000:3000 -v tally-data:/data --env-file tally.env tally
+```
+
+TLS is handled by the reverse proxy in front of port 3000.
+
+First login with a different account shows its `sub`; put that value in `TALLY_ALLOWED_AID` if it is yours.
+
+Backup: copy `/data/tally.db` (SQLite, WAL mode; use `sqlite3 /data/tally.db ".backup out.db"` for a consistent copy).
+
+## Devices
+
+1. Log in, open Devices, create an ingest token.
+2. Build the extension: `bun install && bun run build:extension`.
+3. Copy `packages/extension/dist/tally.js` to `~/.omp/agent/extensions/tally.js`.
+4. Write `~/.omp/agent/tally/config.json`:
+
+   ```json
+   { "url": "https://tally.example.com", "token": "tly_…", "hashProject": false }
+   ```
+
+5. Restart omp. The first sync uploads all history.
+
+In omp: `/tally-sync` syncs now; `/tally-dashboard` opens the dashboard. The status line shows the last sync.
+
+Re-upload everything (e.g. after restoring an empty database): delete `~/.omp/agent/tally/state.json`.
+
+Not collected: standalone `omp commit` and `omp predict` runs.
+
+## Development
+
+```sh
+bun install
+bun test
+bun run typecheck
+```

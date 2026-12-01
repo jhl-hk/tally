@@ -1,0 +1,12 @@
+{
+  "name": "@tally/server",
+  "version": "27.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@tally/shared": "workspace:*",
+    "hono": "^4.13.23",
+    "openid-client": "^6.9.1",
+    "uplot": "^1.6.32"
+  }
+}

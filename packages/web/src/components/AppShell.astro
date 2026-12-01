@@ -42,7 +42,10 @@ const { items } = Astro.props;
     };
     set(false);
     toggle?.addEventListener("click", () => set(shell.dataset.drawer !== "open"));
-    shell.querySelector("[data-drawer-backdrop]")?.addEventListener("click", () => set(false));
+    shell.querySelector("[data-drawer-backdrop]")?.addEventListener("click", () => {
+      set(false);
+      toggle?.focus();
+    });
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && shell.dataset.drawer === "open") {
         set(false);

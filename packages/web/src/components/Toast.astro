@@ -1,11 +1,11 @@
 ---
-const MESSAGES: Record<string, string> = {
-  "token-revoked": "Ingest token revoked",
-  "device-renamed": "Device renamed",
-  "devices-merged": "Devices merged",
-};
+const MESSAGES = new Map([
+  ["token-revoked", "Ingest token revoked"],
+  ["device-renamed", "Device renamed"],
+  ["devices-merged", "Devices merged"],
+]);
 
-const message = MESSAGES[Astro.url.searchParams.get("notice") ?? ""];
+const message = MESSAGES.get(Astro.url.searchParams.get("notice") ?? "");
 ---
 
 {

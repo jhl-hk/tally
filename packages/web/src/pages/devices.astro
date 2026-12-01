@@ -60,8 +60,10 @@ const cell = "h-11 border-b border-line px-3 py-2 type-body first:pl-4 last:pr-4
 const td = `${cell} whitespace-nowrap`;
 const input =
   "h-9 min-w-0 rounded-xs border border-line bg-surface px-3 type-body-sm text-fg transition-colors placeholder:text-fg-muted hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
-const secondary =
-  "type-label inline-flex h-9 shrink-0 items-center rounded-xs border border-line bg-surface px-3 text-fg transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+const button =
+  "type-label inline-flex h-9 shrink-0 items-center rounded-xs border border-line bg-surface px-3 transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+const secondary = `${button} text-fg`;
+const danger = `${button} text-danger`;
 const primary =
   "type-label inline-flex h-9 shrink-0 items-center rounded-xs bg-accent px-4 text-black transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas";
 const pre = "type-data overflow-x-auto rounded-xs border border-line bg-inset p-4 text-fg";
@@ -198,7 +200,7 @@ const pre = "type-data overflow-x-auto rounded-xs border border-line bg-inset p-
                       <form method="post" action="/devices">
                         <input type="hidden" name="intent" value="revoke-token" />
                         <input type="hidden" name="id" value={t.id} />
-                        <button type="submit" class:list={[secondary, "text-danger"]}>Revoke</button>
+                        <button type="submit" class={danger}>Revoke</button>
                       </form>
                     )}
                   </td>

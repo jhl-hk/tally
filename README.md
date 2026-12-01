@@ -23,6 +23,6 @@ docker compose up -d
 bun install
 bun test
 bun run typecheck
-bun --filter @tally/web dev     # dashboard dev server; needs the server environment variables
-bun --filter @tally/web build   # writes packages/web/dist; start with bun packages/web/dist/server/entry.mjs
+TALLY_DB_PATH=.temp/dev.db bun --filter @tally/web dev   # dashboard dev server; also needs the five required server variables
+bun --filter @tally/web build   # writes packages/web/dist; start with bun packages/web/start.ts
 ```

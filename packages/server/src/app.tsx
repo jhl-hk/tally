@@ -2,9 +2,29 @@ import type { Database } from "bun:sqlite";
 import { isBatchEnvelope } from "@tally/shared";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import type { Context } from "hono";
+import { getCookie } from "hono/cookie";
+import { assetRoutes } from "./assets";
 import { authRoutes, type OidcClient, requireSession } from "./auth";
+import { parseFilters } from "./filters";
 import { ingestBatch } from "./ingest";
+import {
+  activeCounts,
+  activity,
+  DIMENSIONS,
+  type Dimension,
+  daily,
+  filterOptions,
+  groupBy,
+  sessionDetail,
+  sessionsList,
+  totals,
+} from "./stats";
 import { verifyIngestToken } from "./tokens";
+import { ActivityPage } from "./views/activity";
+import { AnalyticsPage } from "./views/analytics";
+import { OverviewPage } from "./views/overview";
+import { SessionDetailPage, SessionsPage } from "./views/sessions";
 
 export interface AppDeps {
   db: Database;
@@ -33,12 +53,61 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(ingestBatch(deps.db, body));
   });
 
+  app.route("/", assetRoutes());
   app.route("/", authRoutes(deps));
 
   const dash = new Hono();
   dash.use("*", requireSession(deps));
-  dash.get("/", (c) => c.text("tally"));
-  dash.get("/api/stats/overview", (c) => c.json({}));
+  const filters = (c: Context) => parseFilters(c.req.query(), getCookie(c, "tz") ?? "UTC");
+
+  dash.get("/", (c) => {
+    const f = filters(c);
+    return c.html(
+      <OverviewPage
+        f={f}
+        options={filterOptions(deps.db)}
+        totals={totals(deps.db, f)}
+        active={activeCounts(deps.db, f)}
+        days={daily(deps.db, f)}
+        topModels={groupBy(deps.db, f, "model").slice(0, 5)}
+        topDevices={groupBy(deps.db, f, "device").slice(0, 5)}
+        topPurposes={groupBy(deps.db, f, "purpose").slice(0, 5)}
+      />,
+    );
+  });
+
+  dash.get("/analytics", (c) => {
+    const f = filters(c);
+    const q = c.req.query("dim") as Dimension | undefined;
+    const dim: Dimension = q && DIMENSIONS.includes(q) ? q : "model";
+    return c.html(
+      <AnalyticsPage f={f} options={filterOptions(deps.db)} dim={dim} rows={groupBy(deps.db, f, dim)} days={daily(deps.db, f)} />,
+    );
+  });
+
+  dash.get("/sessions", (c) => {
+    const f = filters(c);
+    return c.html(<SessionsPage f={f} options={filterOptions(deps.db)} rows={sessionsList(deps.db, f)} />);
+  });
+
+  dash.get("/sessions/:id", (c) => {
+    const detail = sessionDetail(deps.db, c.req.param("id"));
+    if (detail.sessions.length === 0 && detail.calls.length === 0) return c.notFound();
+    return c.html(<SessionDetailPage tz={filters(c).tz} sessions={detail.sessions} calls={detail.calls} />);
+  });
+
+  dash.get("/activity", (c) => {
+    const f = filters(c);
+    const page = Math.max(1, Number(c.req.query("page")) || 1);
+    const { rows, hasMore } = activity(deps.db, f, page);
+    return c.html(<ActivityPage f={f} options={filterOptions(deps.db)} rows={rows} page={page} hasMore={hasMore} />);
+  });
+
+  dash.get("/api/stats/overview", (c) => {
+    const f = filters(c);
+    return c.json({ totals: totals(deps.db, f), active: activeCounts(deps.db, f), daily: daily(deps.db, f) });
+  });
+
   app.route("/", dash);
 
   return app;

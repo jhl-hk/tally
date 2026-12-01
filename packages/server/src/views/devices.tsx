@@ -7,87 +7,91 @@ export function DevicesPage({ devices, tokens, tz }: { devices: DeviceRow[]; tok
   return (
     <Layout title="Devices" path="/devices">
       <h2>Devices</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Device</th>
-            <th>Hostname</th>
-            <th>Last sync</th>
-            <th>omp</th>
-            <th>Extension</th>
-            <th>Calls</th>
-            <th>Rename</th>
-            <th>Merge into</th>
-          </tr>
-        </thead>
-        <tbody>
-          {devices.map((d) => (
+      <div class="scroll">
+        <table>
+          <thead>
             <tr>
-              <td class="l">{d.label ?? d.hostname}</td>
-              <td class="l">
-                {d.hostname}
-                {d.aliases.length > 0 && ` (also ${d.aliases.join(", ")})`}
-              </td>
-              <td>{d.lastSyncAt ? fmtTime(d.lastSyncAt, tz) : "–"}</td>
-              <td>{d.ompVersion ?? "–"}</td>
-              <td>{d.extensionVersion ?? "–"}</td>
-              <td>{fmtInt(d.calls)}</td>
-              <td>
-                <form method="post" action={`/devices/${d.id}/rename`}>
-                  <input name="label" value={d.label ?? ""} placeholder={d.hostname} />
-                  <button type="submit">Save</button>
-                </form>
-              </td>
-              <td>
-                <form method="post" action={`/devices/${d.id}/merge`}>
-                  <select name="target">
-                    {devices
-                      .filter((t) => t.id !== d.id)
-                      .map((t) => (
-                        <option value={String(t.id)}>{t.label ?? t.hostname}</option>
-                      ))}
-                  </select>
-                  <button type="submit">Merge</button>
-                </form>
-              </td>
+              <th class="l">Device</th>
+              <th class="l">Hostname</th>
+              <th>Last sync</th>
+              <th>omp</th>
+              <th>Extension</th>
+              <th>Calls</th>
+              <th>Rename</th>
+              <th>Merge into</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {devices.map((d) => (
+              <tr>
+                <td class="l">{d.label ?? d.hostname}</td>
+                <td class="l">
+                  {d.hostname}
+                  {d.aliases.length > 0 && ` (also ${d.aliases.join(", ")})`}
+                </td>
+                <td>{d.lastSyncAt ? fmtTime(d.lastSyncAt, tz) : "–"}</td>
+                <td>{d.ompVersion ?? "–"}</td>
+                <td>{d.extensionVersion ?? "–"}</td>
+                <td>{fmtInt(d.calls)}</td>
+                <td>
+                  <form method="post" action={`/devices/${d.id}/rename`}>
+                    <input name="label" value={d.label ?? ""} placeholder={d.hostname} />
+                    <button type="submit">Save</button>
+                  </form>
+                </td>
+                <td>
+                  <form method="post" action={`/devices/${d.id}/merge`}>
+                    <select name="target">
+                      {devices
+                        .filter((t) => t.id !== d.id)
+                        .map((t) => (
+                          <option value={String(t.id)}>{t.label ?? t.hostname}</option>
+                        ))}
+                    </select>
+                    <button type="submit">Merge</button>
+                  </form>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       <h2>Ingest tokens</h2>
       <form method="post" action="/tokens">
         <input name="name" placeholder="Token name" required />
         <button type="submit">Create token</button>
       </form>
-      <table>
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Created</th>
-            <th>Last used</th>
-            <th>Status</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {tokens.map((t) => (
+      <div class="scroll">
+        <table>
+          <thead>
             <tr>
-              <td class="l">{t.name}</td>
-              <td>{fmtTime(t.createdAt, tz)}</td>
-              <td>{t.lastUsedAt ? fmtTime(t.lastUsedAt, tz) : "–"}</td>
-              <td>{t.revokedAt ? "revoked" : "active"}</td>
-              <td>
-                {!t.revokedAt && (
-                  <form method="post" action={`/tokens/${t.id}/revoke`}>
-                    <button type="submit">Revoke</button>
-                  </form>
-                )}
-              </td>
+              <th class="l">Name</th>
+              <th>Created</th>
+              <th>Last used</th>
+              <th>Status</th>
+              <th />
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {tokens.map((t) => (
+              <tr>
+                <td class="l">{t.name}</td>
+                <td>{fmtTime(t.createdAt, tz)}</td>
+                <td>{t.lastUsedAt ? fmtTime(t.lastUsedAt, tz) : "–"}</td>
+                <td>{t.revokedAt ? "revoked" : "active"}</td>
+                <td>
+                  {!t.revokedAt && (
+                    <form method="post" action={`/tokens/${t.id}/revoke`}>
+                      <button type="submit">Revoke</button>
+                    </form>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Layout>
   );
 }

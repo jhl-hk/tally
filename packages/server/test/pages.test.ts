@@ -98,6 +98,16 @@ describe("pages", () => {
     expect(body.totals.calls).toBe(2);
     expect(body.daily).toHaveLength(7);
   });
+  test("tables scroll horizontally and text headers align left", async () => {
+    for (const path of ["/", "/activity", "/sessions", "/devices", "/analytics"]) {
+      const html = await (await get(path)).text();
+      expect({ path, bare: html.split("<table>").length - 1 }).toEqual({ path, bare: html.split('<div class="scroll"><table>').length - 1 });
+    }
+    const overview = await (await get("/")).text();
+    expect(overview).toContain(".scroll { overflow-x: auto; }");
+    expect(overview).not.toContain("grid3");
+    expect(await (await get("/activity")).text()).toContain('<th class="l">Model</th>');
+  });
   test("assets are public", async () => {
     expect((await app.request("/assets/charts.js")).status).toBe(200);
     expect((await app.request("/assets/uplot.min.js")).status).toBe(200);

@@ -99,83 +99,87 @@ export function MetricsTable({
   sort?: TableSort;
 }) {
   return (
-    <table>
-      <thead>
-        <tr>
-          <th>{keyHeader}</th>
-          {METRIC_COLUMNS.map(([key, title]) => {
-            if (!sort) return <th>{title}</th>;
-            const current = sort.key === key;
-            const next: SortDir = current && sort.dir === "desc" ? "asc" : "desc";
-            return (
-              <th class={current ? "sorted" : undefined}>
-                <a href={sort.href(key, next)}>
-                  {title}
-                  {current ? (sort.dir === "desc" ? " ↓" : " ↑") : ""}
-                </a>
-              </th>
-            );
-          })}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r) => (
+    <div class="scroll">
+      <table>
+        <thead>
           <tr>
-            <td class="l">{link ? <a href={link(r.key)}>{r.label}</a> : r.label}</td>
-            <td>{fmtInt(r.calls)}</td>
-            <td>{fmtTokens(r.input)}</td>
-            <td>{fmtTokens(r.output)}</td>
-            <td>{fmtTokens(r.cacheRead)}</td>
-            <td>{fmtTokens(r.cacheWrite)}</td>
-            <td>{fmtPct(r.cacheHitRate)}</td>
-            <td>{fmtCost(r.cost)}</td>
+            <th class="l">{keyHeader}</th>
+            {METRIC_COLUMNS.map(([key, title]) => {
+              if (!sort) return <th>{title}</th>;
+              const current = sort.key === key;
+              const next: SortDir = current && sort.dir === "desc" ? "asc" : "desc";
+              return (
+                <th class={current ? "sorted" : undefined}>
+                  <a href={sort.href(key, next)}>
+                    {title}
+                    {current ? (sort.dir === "desc" ? " ↓" : " ↑") : ""}
+                  </a>
+                </th>
+              );
+            })}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr>
+              <td class="l">{link ? <a href={link(r.key)}>{r.label}</a> : r.label}</td>
+              <td>{fmtInt(r.calls)}</td>
+              <td>{fmtTokens(r.input)}</td>
+              <td>{fmtTokens(r.output)}</td>
+              <td>{fmtTokens(r.cacheRead)}</td>
+              <td>{fmtTokens(r.cacheWrite)}</td>
+              <td>{fmtPct(r.cacheHitRate)}</td>
+              <td>{fmtCost(r.cost)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
 export function CallsTable({ rows, tz }: { rows: CallRow[]; tz: string }) {
   return (
-    <table>
-      <thead>
-        <tr>
-          <th>Time</th>
-          <th>Device</th>
-          <th>Model</th>
-          <th>Agent</th>
-          <th>Purpose</th>
-          <th>Input</th>
-          <th>Output</th>
-          <th>Cache read</th>
-          <th>Cache write</th>
-          <th>Cost</th>
-          <th>TTFT</th>
-          <th>Duration</th>
-          <th>Status</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r) => (
+    <div class="scroll">
+      <table>
+        <thead>
           <tr>
-            <td>{fmtTime(r.ts, tz)}</td>
-            <td class="l">{r.device}</td>
-            <td class="l">{r.model}</td>
-            <td class="l">{r.agentType}</td>
-            <td class="l">{r.purpose}</td>
-            <td>{fmtInt(r.input)}</td>
-            <td>{fmtInt(r.output)}</td>
-            <td>{fmtInt(r.cacheRead)}</td>
-            <td>{fmtInt(r.cacheWrite)}</td>
-            <td>{fmtCost(r.cost)}</td>
-            <td>{fmtMs(r.ttftMs)}</td>
-            <td>{fmtMs(r.durationMs)}</td>
-            {r.errorMessage ? <td class="err">{r.errorMessage}</td> : <td class="l">{r.stopReason}</td>}
+            <th>Time</th>
+            <th class="l">Device</th>
+            <th class="l">Model</th>
+            <th class="l">Agent</th>
+            <th class="l">Purpose</th>
+            <th>Input</th>
+            <th>Output</th>
+            <th>Cache read</th>
+            <th>Cache write</th>
+            <th>Cost</th>
+            <th>TTFT</th>
+            <th>Duration</th>
+            <th>Status</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr>
+              <td>{fmtTime(r.ts, tz)}</td>
+              <td class="l">{r.device}</td>
+              <td class="l">{r.model}</td>
+              <td class="l">{r.agentType}</td>
+              <td class="l">{r.purpose}</td>
+              <td>{fmtInt(r.input)}</td>
+              <td>{fmtInt(r.output)}</td>
+              <td>{fmtInt(r.cacheRead)}</td>
+              <td>{fmtInt(r.cacheWrite)}</td>
+              <td>{fmtCost(r.cost)}</td>
+              <td>{fmtMs(r.ttftMs)}</td>
+              <td>{fmtMs(r.durationMs)}</td>
+              {r.errorMessage ? <td class="err">{r.errorMessage}</td> : <td class="l">{r.stopReason}</td>}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

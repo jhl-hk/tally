@@ -8,38 +8,40 @@ export function SessionsPage(p: { f: Filters; options: ReturnType<typeof filterO
   return (
     <Layout title="Sessions" path="/sessions">
       <FilterBar f={p.f} options={p.options} />
-      <table>
-        <thead>
-          <tr>
-            <th>Session</th>
-            <th>Project</th>
-            <th>Device</th>
-            <th>Last call</th>
-            <th>Subagents</th>
-            <th>Calls</th>
-            <th>Tokens</th>
-            <th>Hit rate</th>
-            <th>Cost</th>
-          </tr>
-        </thead>
-        <tbody>
-          {p.rows.map((s) => (
+      <div class="scroll">
+        <table>
+          <thead>
             <tr>
-              <td class="l">
-                <a href={`/sessions/${encodeURIComponent(s.rootId)}`}>{s.title}</a>
-              </td>
-              <td class="l">{s.project}</td>
-              <td class="l">{s.device}</td>
-              <td>{fmtTime(s.lastTs, p.f.tz)}</td>
-              <td>{fmtInt(s.subagents)}</td>
-              <td>{fmtInt(s.calls)}</td>
-              <td>{fmtTokens(s.totalTokens)}</td>
-              <td>{fmtPct(s.cacheHitRate)}</td>
-              <td>{fmtCost(s.cost)}</td>
+              <th class="l">Session</th>
+              <th class="l">Project</th>
+              <th class="l">Device</th>
+              <th>Last call</th>
+              <th>Subagents</th>
+              <th>Calls</th>
+              <th>Tokens</th>
+              <th>Hit rate</th>
+              <th>Cost</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {p.rows.map((s) => (
+              <tr>
+                <td class="l">
+                  <a href={`/sessions/${encodeURIComponent(s.rootId)}`}>{s.title}</a>
+                </td>
+                <td class="l">{s.project}</td>
+                <td class="l">{s.device}</td>
+                <td>{fmtTime(s.lastTs, p.f.tz)}</td>
+                <td>{fmtInt(s.subagents)}</td>
+                <td>{fmtInt(s.calls)}</td>
+                <td>{fmtTokens(s.totalTokens)}</td>
+                <td>{fmtPct(s.cacheHitRate)}</td>
+                <td>{fmtCost(s.cost)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Layout>
   );
 }

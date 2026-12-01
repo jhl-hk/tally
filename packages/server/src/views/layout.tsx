@@ -29,10 +29,11 @@ main { padding: 24px; max-width: 1280px; margin: 0 auto; }
 .card .k { color: #666; font-size: 12px; }
 table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #e5e5e5; }
 th, td { padding: 6px 10px; border-bottom: 1px solid #eee; text-align: right; white-space: nowrap; }
-th:first-child, td:first-child, td.l { text-align: left; }
+th:first-child, td:first-child, th.l, td.l { text-align: left; }
 td.err { color: #b91c1c; white-space: normal; text-align: left; }
 .chart { background: #fff; border: 1px solid #e5e5e5; border-radius: 8px; padding: 12px; margin-bottom: 24px; }
-.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.scroll { overflow-x: auto; }
+.stack { display: grid; gap: 16px; }
 `;
 
 export function Layout({ title, path, children }: { title: string; path: string; children: Child }) {

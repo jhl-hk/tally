@@ -20,7 +20,7 @@ export function OverviewPage(p: {
       <FilterBar f={p.f} options={p.options} />
       <MetricCards m={p.totals} active={p.active} />
       <TrendChart days={p.days} />
-      <div class="grid3">
+      <div class="stack">
         <MetricsTable rows={p.topModels} keyHeader="Top models" />
         <MetricsTable rows={p.topDevices} keyHeader="Top devices" />
         <MetricsTable rows={p.topPurposes} keyHeader="Top purposes" />

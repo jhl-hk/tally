@@ -1,6 +1,6 @@
 FROM oven/bun:1
 WORKDIR /app
-COPY package.json bun.lock ./
+COPY package.json bun.lock tsconfig.json ./
 COPY packages/shared/package.json packages/shared/
 COPY packages/extension/package.json packages/extension/
 COPY packages/server/package.json packages/server/

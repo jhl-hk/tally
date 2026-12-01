@@ -4,7 +4,7 @@
 
 ### Environment variables
 
-All five are required. The server exits at startup if any is missing.
+The first five are required. The server exits at startup if any is missing.
 
 | name | example | purpose |
 |---|---|---|
@@ -13,6 +13,7 @@ All five are required. The server exits at startup if any is missing.
 | `OIDC_CLIENT_SECRET` | | Passport OAuth client secret. Sent with `client_secret_post`. |
 | `TALLY_BASE_URL` | `https://tally.example.com` | Public URL. The callback is `<base>/auth/callback`. Cookies get the `Secure` flag when it starts with `https://`. |
 | `TALLY_ALLOWED_AID` | | The only Passport `sub` allowed to log in. |
+| `TALLY_DB_PATH` | `/data/tally.db` | Optional. SQLite database path. Default `/data/tally.db`. |
 
 With Compose they are read from `.env` next to `compose.yaml`. `.env.example` lists them.
 
@@ -21,7 +22,7 @@ With Compose they are read from `.env` next to `compose.yaml`. `.env.example` li
 | setting | value |
 |---|---|
 | port | 3000 |
-| database | `/data/tally.db` (first CLI argument overrides it) |
+| database | `TALLY_DB_PATH`, default `/data/tally.db` |
 | session lifetime | 30 days |
 | login attempt lifetime | 10 minutes |
 | max request body | 16 MB |

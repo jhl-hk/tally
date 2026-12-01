@@ -2,7 +2,7 @@
 
 tally has two parts:
 
-- **Server**: one container. It stores usage in SQLite and serves the dashboard.
+- **Server**: one container. It stores usage in SQLite and serves the Astro dashboard.
 - **Extension**: one file per device, loaded by omp. It uploads usage to the server.
 
 Settings for both are listed in [configuration.md](configuration.md).

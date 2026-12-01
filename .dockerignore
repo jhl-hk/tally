@@ -2,7 +2,10 @@ node_modules
 **/node_modules
 .temp
 .git
+.worktrees
 packages/extension/dist
+packages/web/dist
+packages/web/.astro
 packages/*/test
 docs
 .env

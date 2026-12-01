@@ -2,7 +2,7 @@
 
 Personal AI usage analytics across devices. Source: omp session files.
 
-- **Server**: one container (`ghcr.io/jhl-hk/tally`) with SQLite and a dashboard behind JYL Passport login.
+- **Server**: one container (`ghcr.io/jhl-hk/tally`) with SQLite and an Astro dashboard behind JYL Passport login.
 - **Extension**: one file loaded by omp on each device. It uploads every model call omp records.
 
 Docs:
@@ -23,4 +23,6 @@ docker compose up -d
 bun install
 bun test
 bun run typecheck
+bun --filter @tally/web dev     # dashboard dev server; needs the server environment variables
+bun --filter @tally/web build   # writes packages/web/dist; start with bun packages/web/dist/server/entry.mjs
 ```

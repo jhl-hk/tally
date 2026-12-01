@@ -40,12 +40,14 @@ Verified against omp v19.1.0.
 
 Session JSONL files under `~/.omp/agent/sessions/**/*.jsonl`, scanned recursively.
 
-- Subagent sessions are nested files `<parent>/<agentId>.jsonl`. Their header carries `parentSession`.
+- Subagent sessions are nested files `<parent>/<agentId>.jsonl`. Their header carries `parentSession`: the absolute path of the parent file. The extension resolves it to the parent's session id by reading that file's header.
 - Records taken:
   - `type: "message"` entries with `role: "assistant"` and a `usage` object. `agent_type` is `main`, or `sub` for nested files. `purpose` is `chat`.
   - Every `type: "model_usage"` entry. `purpose` is the entry's `purpose` (e.g. `compaction:*`, `title`, `cache-warm`, `memory:*`, `commit:message`).
-- Records skipped: `usage` inside `task` tool results. It duplicates the subagent's own file.
-- Line 1 of a file is a `title` record. The `session` header supplies `id`, `cwd`, `title`, `parentSession`.
+- Records skipped: `usage` inside tool results (`task`, `web_search`, `eval`). These duplicate a subagent file or a `model_usage` entry.
+- Line 1 of a file is a `title` record. omp rewrites it in place (padded to a fixed size), so the title is re-read on every scan and a changed title resends the session record.
+- Line 2 is the `session` header: `id`, `cwd`, `timestamp`, `parentSession`.
+- Files whose first lines are not a title/session pair are skipped (e.g. `changes.jsonl` in session directories).
 
 Extension events are not used as a data source. Auxiliary calls fire no event.
 
@@ -60,6 +62,7 @@ Prompts, responses and tool content are never sent.
 - State file `~/.omp/agent/tally/state.json`: byte offset per session file.
 - Lock file `~/.omp/agent/tally/sync.lock` serializes concurrent omp instances. A stale lock older than 10 minutes is taken over.
 - A file is read from its offset to the last complete line. A partial trailing line is left for the next run.
+- A file smaller than its saved offset is reread from the start.
 - The offset advances only after the server returns 2xx for the batch.
 - First run has no state, so it uploads all history.
 - The JSONL files are the offline cache. There is no separate queue.
@@ -198,7 +201,7 @@ Time range (today, 7 d, 30 d, custom; browser time zone), device, provider, mode
 |---|---|
 | Overview | cards: total tokens, calls, cost, cache hit rate, active devices, active models; daily token and cost trend; top 5 models, devices, purposes |
 | Analytics | group by one dimension (time, device, provider, model, project, session, agent type, purpose); sortable table of input, output, cache read, cache write, hit rate, cost, calls; chart |
-| Sessions | session list (title, project, device, time, tokens, cost); subagents nested under the parent; detail page lists every call |
+| Sessions | session list (title, project, device, time, tokens, cost); subagents nested under the parent (one level); detail page lists every call |
 | Activity | all calls, newest first, filterable; shows error messages |
 | Devices | last sync, omp and extension versions, record counts; rename; merge; ingest token create and revoke |
 
@@ -207,7 +210,8 @@ Time range (today, 7 d, 30 d, custom; browser time zone), device, provider, mode
 ### Dashboard login
 
 - JYL Passport OIDC, authorization code flow with PKCE.
-- The ID token `sub` must equal `TALLY_ALLOWED_AID`. Otherwise 403.
+- Issuer: `https://passport-api.jianyuelab.co/account/oauth` (discovery verified 2026-12-01: `code`, PKCE `S256`, claim `sub`).
+- The ID token `sub` must equal `TALLY_ALLOWED_AID`. Otherwise 403. The 403 page shows the received `sub`.
 - Session cookie: HttpOnly, Secure, SameSite=Lax, 30 days, signed with the secret in `settings`.
 
 ### Environment variables
@@ -220,7 +224,7 @@ Time range (today, 7 d, 30 d, custom; browser time zone), device, provider, mode
 | `TALLY_BASE_URL` | public URL; callback is `<base>/auth/callback` |
 | `TALLY_ALLOWED_AID` | the only AID allowed to log in |
 
-Database path: `/data/tally.db`. Everything else lives in SQLite.
+Database path: `/data/tally.db`, overridable by the first CLI argument. Port: 3000. Everything else lives in SQLite.
 
 ### Deployment
 
@@ -231,7 +235,7 @@ Database path: `/data/tally.db`. Everything else lives in SQLite.
 
 ### Extension distribution
 
-The build outputs `packages/extension/dist/tally.ts`. It is copied to `~/.omp/agent/extensions/tally.ts`.
+The build outputs `packages/extension/dist/tally.js`. It is copied to `~/.omp/agent/extensions/tally.js`.
 
 ## Testing
 

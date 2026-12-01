@@ -112,6 +112,9 @@ describe("runSync", () => {
     const { deps, sent } = setup();
     await runSync({ ...deps, ompVersion: "env-version" });
     expect(sent.every((b) => b.ompVersion === "19.1.0")).toBe(true);
+    sent.length = 0;
+    await runSync({ ...deps, ompVersion: "env-version" });
+    expect(sent.map((b) => b.ompVersion)).toEqual(["19.1.0"]);
   });
 
   test("falls back to the given omp version without runtime entries", async () => {

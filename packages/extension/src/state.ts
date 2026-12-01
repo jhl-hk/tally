@@ -13,6 +13,8 @@ export interface FileState {
 export interface SyncState {
   version: 1;
   files: Record<string, FileState>;
+  /** Last runtime.version seen, so runs without new entries still report it. */
+  ompVersion?: string;
 }
 
 export const LOCK_STALE_MS = 10 * 60_000;

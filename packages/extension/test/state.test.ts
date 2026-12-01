@@ -57,4 +57,27 @@ describe("loadConfig", () => {
     writeFileSync(path, JSON.stringify({ url: "https://t.example.com", token: "tly_x" }));
     expect(loadConfig(path)).toEqual({ url: "https://t.example.com", token: "tly_x", hashProject: false });
   });
+  test("reads the token from tokenFile and trims it", () => {
+    const dir = tempDir();
+    writeFileSync(join(dir, "token"), "tly_fromfile\n");
+    const path = join(dir, "config.json");
+    writeFileSync(path, JSON.stringify({ url: "https://t.example.com", tokenFile: join(dir, "token") }));
+    expect(loadConfig(path)).toEqual({ url: "https://t.example.com", token: "tly_fromfile", hashProject: false });
+  });
+  test("token wins over tokenFile", () => {
+    const dir = tempDir();
+    writeFileSync(join(dir, "token"), "tly_fromfile");
+    const path = join(dir, "config.json");
+    writeFileSync(path, JSON.stringify({ url: "https://t.example.com", token: "tly_inline", tokenFile: join(dir, "token") }));
+    expect(loadConfig(path)?.token).toBe("tly_inline");
+  });
+  test("missing or empty tokenFile returns null", () => {
+    const dir = tempDir();
+    const path = join(dir, "config.json");
+    writeFileSync(path, JSON.stringify({ url: "https://t.example.com", tokenFile: join(dir, "absent") }));
+    expect(loadConfig(path)).toBeNull();
+    writeFileSync(join(dir, "empty"), "\n");
+    writeFileSync(path, JSON.stringify({ url: "https://t.example.com", tokenFile: join(dir, "empty") }));
+    expect(loadConfig(path)).toBeNull();
+  });
 });

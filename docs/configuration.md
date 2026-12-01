@@ -58,7 +58,8 @@ With Compose they are read from `.env` next to `compose.yaml`. `.env.example` li
 | key | required | default | meaning |
 |---|---|---|---|
 | `url` | yes | | server base URL; uploads go to `<url>/api/ingest` |
-| `token` | yes | | ingest token from the Devices page |
+| `token` | one of `token`, `tokenFile` | | ingest token from the Devices page |
+| `tokenFile` | one of `token`, `tokenFile` | | path to a file holding the token (e.g. a decrypted sops secret); surrounding whitespace is trimmed; `token` wins when both are set |
 | `hashProject` | no | `false` | `true` sends a SHA-256 of the project directory instead of its path |
 
 The file is read before every sync, so changes need no restart.

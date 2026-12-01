@@ -1,3 +1,5 @@
+import { Hono } from "hono";
+import { setSignedCookie } from "hono/cookie";
 import type { CallRecord, IngestBatch, SessionRecord } from "@tally/shared";
 
 export function makeCall(overrides: Partial<CallRecord> = {}): CallRecord {
@@ -50,4 +52,14 @@ export function makeBatch(calls: CallRecord[], hostname = "mac", sessions?: Sess
     sessions: sessions ?? ids.map((sessionId) => makeSession({ sessionId })),
     calls,
   };
+}
+
+export async function sessionCookie(secret: string, sub: string, expiresAt = Date.now() + 3_600_000): Promise<string> {
+  const app = new Hono();
+  app.get("/", async (c) => {
+    await setSignedCookie(c, "tally_session", `${sub}|${expiresAt}`, secret, { path: "/" });
+    return c.text("ok");
+  });
+  const res = await app.request("/");
+  return (res.headers.get("set-cookie") ?? "").split(";")[0] as string;
 }

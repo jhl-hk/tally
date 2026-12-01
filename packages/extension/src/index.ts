@@ -1,6 +1,8 @@
+import { existsSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { loadConfig, type TallyConfig } from "./config";
+import { decideNotice, type SyncHealth, type SyncOutcome } from "./notify";
 import type { ExtensionAPI, ExtensionContext } from "./omp";
 import { sessionsDir, tallyDir } from "./paths";
 import { runSync, type SyncResult } from "./sync";
@@ -9,23 +11,6 @@ declare const __TALLY_VERSION__: string;
 
 const INTERVAL_MS = 5 * 60_000;
 const SHUTDOWN_WAIT_MS = 5_000;
-
-function time(): string {
-  return new Date().toTimeString().slice(0, 5);
-}
-
-function statusText(r: SyncResult): string {
-  switch (r.error) {
-    case undefined:
-      return `tally ok ${time()}`;
-    case "unauthorized":
-      return "tally: token rejected";
-    case "locked":
-      return `tally ok ${time()}`;
-    default:
-      return `tally: offline, retrying (${r.pendingFiles} files)`;
-  }
-}
 
 function summary(r: SyncResult): string {
   if (r.error === "unauthorized") return "tally: server rejected the token. Update ~/.omp/agent/tally/config.json.";
@@ -40,22 +25,28 @@ export default function tally(pi: ExtensionAPI): void {
   let running: Promise<SyncResult | null> | null = null;
   let rejectedToken: string | null = null;
   let timerStarted = false;
+  let health: SyncHealth | null = null;
 
-  const setStatus = (ctx: ExtensionContext, text: string) => {
-    if (ctx.hasUI) ctx.ui.setStatus("tally", text);
+  // Automatic syncs notify only on state changes; /tally-sync reports its own summary.
+  const report = (ctx: ExtensionContext, outcome: SyncOutcome, initialImport: boolean, quiet: boolean) => {
+    const { kind, notice } = decideNotice(health, outcome, initialImport);
+    health = kind;
+    if (notice && !quiet && ctx.hasUI) ctx.ui.notify(notice.message, notice.type);
   };
 
   const sync = (ctx: ExtensionContext, force: boolean): Promise<SyncResult | null> => {
     const config: TallyConfig | null = loadConfig(configPath);
     if (!config) {
-      setStatus(ctx, "tally: not configured");
+      report(ctx, "unconfigured", false, force);
       return Promise.resolve(null);
     }
     if (!force && rejectedToken === config.token) return Promise.resolve(null);
     if (running) return running;
+    const statePath = join(dir, "state.json");
+    const initialImport = !existsSync(statePath);
     running = runSync({
       sessionsDir: sessionsDir(),
-      statePath: join(dir, "state.json"),
+      statePath,
       lockPath: join(dir, "sync.lock"),
       url: config.url,
       token: config.token,
@@ -67,12 +58,12 @@ export default function tally(pi: ExtensionAPI): void {
     })
       .then((r) => {
         rejectedToken = r.error === "unauthorized" ? config.token : null;
-        setStatus(ctx, statusText(r));
+        report(ctx, r, initialImport, force);
         return r;
       })
       .catch((err: unknown) => {
         pi.logger.warn(`tally: sync failed: ${String(err)}`);
-        setStatus(ctx, "tally: sync error");
+        report(ctx, "crashed", false, force);
         return null;
       })
       .finally(() => {

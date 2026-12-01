@@ -85,17 +85,23 @@ Subagent processes do not sync; the main process uploads their session files.
 
 After a rejected token, automatic syncs stop until the token in `config.json` changes or `/tally-sync` runs.
 
-### Commands and status line
+### Commands and notifications
 
 | item | effect |
 |---|---|
 | `/tally-sync` | sync now and report counts |
 | `/tally-dashboard` | open `url` in the browser |
-| status `tally ok HH:MM` | last sync finished |
-| status `tally: offline, retrying (N files)` | upload failed; N files wait for the next sync |
-| status `tally: token rejected` | server returned 401 |
-| status `tally: not configured` | `config.json` missing or incomplete |
-| status `tally: sync error` | unexpected error; details in the omp log |
+
+Automatic syncs add nothing to the status line. They show an omp notification only when the state changes, once per change:
+
+| notification | when |
+|---|---|
+| `tally: uploaded N calls of history.` | the first sync on a device finishes |
+| `tally: upload failed (HTTP 403); N files will retry.` | uploads start failing (server unreachable, 5xx, or blocked by a proxy) |
+| `tally: the server rejected the token. …` | server returned 401 |
+| `tally: not configured. …` | `config.json` missing or incomplete |
+| `tally: sync failed unexpectedly. See the omp log.` | unexpected error |
+| `tally: uploads resumed, N new calls.` | a sync succeeds after a failure |
 
 ### Re-uploading history
 

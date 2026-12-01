@@ -7,7 +7,6 @@ export interface ExtensionContext {
   agent: { kind: "main" | "sub" };
   ui: {
     notify(message: string, type?: "info" | "warning" | "error"): void;
-    setStatus(key: string, text: string | undefined): void;
   };
   setInterval(callback: () => void, ms?: number): unknown;
 }

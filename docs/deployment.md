@@ -124,7 +124,7 @@ Write `~/.omp/agent/tally/config.json`:
 { "url": "https://<your domain>", "token": "tly_…", "hashProject": false }
 ```
 
-Restart omp. The first sync uploads all session history on the device. The status line shows `tally ok HH:MM` once it finishes.
+Restart omp. The first sync uploads all session history on the device and then shows the notification `tally: uploaded N calls of history.`
 
 Check it in omp:
 
@@ -184,7 +184,8 @@ Calls made after the backup are not lost. Each device can re-upload its full his
 | login shows `Login expired` | more than 10 min between redirect and callback | start again at `/auth/login` |
 | login returns 403 | `sub` differs from `TALLY_ALLOWED_AID` | copy the `sub` from the 403 page into `.env` |
 | login redirects back to `/auth/login` | `TALLY_BASE_URL` is `https://` but the dashboard is opened over `http://` | open the dashboard over HTTPS |
-| status line `tally: not configured` | `config.json` missing, or `url`/`token` empty | write `~/.omp/agent/tally/config.json` |
-| status line `tally: token rejected` | token revoked or mistyped | create a new token, update `config.json`, run `/tally-sync` |
-| status line `tally: offline, retrying (N files)` | server unreachable or returning 5xx | check `/api/health`; uploads resume on their own |
+| notification `tally: not configured` | `config.json` missing, or `url`/`token` empty | write `~/.omp/agent/tally/config.json` |
+| notification `tally: the server rejected the token` | token revoked or mistyped | create a new token, update `config.json`, run `/tally-sync` |
+| notification `tally: upload failed (HTTP 5xx or network)` | server unreachable or returning 5xx | check `/api/health`; uploads resume on their own |
+| notification `tally: upload failed (HTTP 403)` | a proxy (e.g. Cloudflare bot protection) challenges the upload | skip WAF/bot checks for `<host>/api/*` |
 | device listed twice after a hostname change | devices are identified by hostname | **Devices → Merge into** the new entry |

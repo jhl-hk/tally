@@ -10,6 +10,7 @@ const scan = (id: string, n: number): FileScan => ({
   calls: Array.from({ length: n }, (_, i) => call(id, `e${i}`)),
   badLines: 0,
   state: { offset: n, sessionId: id, title: "" },
+  ompVersion: null,
 });
 
 describe("planBatches", () => {

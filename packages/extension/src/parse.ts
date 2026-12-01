@@ -105,6 +105,12 @@ export function readCompleteLines(path: string, offset: number): { lines: string
   }
 }
 
+/** The omp version an entry was written by, if it records one. */
+export function runtimeVersion(entry: unknown): string | null {
+  const v = asObject(asObject(entry)?.runtime)?.version;
+  return typeof v === "string" && v.length > 0 ? clip(v) : null;
+}
+
 /** Maps an assistant message or a model_usage entry to a call. Everything else returns null. */
 export function entryToCall(entry: unknown, sessionId: string, agentType: AgentType): CallRecord | null {
   const e = asObject(entry);

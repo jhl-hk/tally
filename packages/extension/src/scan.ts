@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { CallRecord, SessionRecord } from "@tally/shared";
-import { entryToCall, parseHead, readCompleteLines, readHead } from "./parse";
+import { entryToCall, parseHead, readCompleteLines, readHead, runtimeVersion } from "./parse";
 import type { FileState } from "./state";
 
 export interface FileScan {
@@ -11,6 +11,8 @@ export interface FileScan {
   calls: CallRecord[];
   badLines: number;
   state: FileState;
+  /** runtime.version of the last new entry that has one. */
+  ompVersion: string | null;
 }
 
 export interface ScanOptions {
@@ -33,7 +35,7 @@ export function scanFile(path: string, prev: FileState | undefined, opts: ScanOp
   const head = parseHead(readHead(path));
   if (head === "incomplete") return null;
   if (head === "not-session") {
-    return { path, session: null, calls: [], badLines: 0, state: { offset: 0, skip: true } };
+    return { path, session: null, calls: [], badLines: 0, state: { offset: 0, skip: true }, ompVersion: null };
   }
 
   let offset = prev?.offset ?? 0;
@@ -45,6 +47,7 @@ export function scanFile(path: string, prev: FileState | undefined, opts: ScanOp
   const startedAt = Date.parse(head.startedAt);
   const calls: CallRecord[] = [];
   let badLines = 0;
+  let ompVersion: string | null = null;
   for (const line of lines) {
     if (!line.trim()) continue;
     let entry: unknown;
@@ -54,6 +57,7 @@ export function scanFile(path: string, prev: FileState | undefined, opts: ScanOp
       badLines++;
       continue;
     }
+    ompVersion = runtimeVersion(entry) ?? ompVersion;
     const call = entryToCall(entry, head.sessionId, agentType);
     if (call && !(Date.parse(call.ts) < startedAt)) calls.push(call);
   }
@@ -74,6 +78,7 @@ export function scanFile(path: string, prev: FileState | undefined, opts: ScanOp
     session,
     calls,
     badLines,
+    ompVersion,
     state: { offset: nextOffset, sessionId: head.sessionId, title: head.title, size, mtimeMs },
   };
 }

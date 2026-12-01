@@ -106,6 +106,20 @@ describe("runSync", () => {
     expect((await runSync({ ...deps, sessionsDir: empty })).error).toBe("unauthorized");
   });
 
+  test("reports the omp version from the newest runtime.version entry", async () => {
+    const { deps, sent } = setup();
+    await runSync({ ...deps, ompVersion: "env-version" });
+    expect(sent.every((b) => b.ompVersion === "19.1.0")).toBe(true);
+  });
+
+  test("falls back to the given omp version without runtime entries", async () => {
+    const { deps, sent } = setup();
+    const sessionsDir = join(deps.sessionsDir, "..", "plain");
+    writeLines(join(sessionsDir, "-w/x.jsonl"), [titleLine(), sessionLine({ id: "x1" }), assistantLine("x1")]);
+    await runSync({ ...deps, sessionsDir, ompVersion: "env-version" });
+    expect(sent[0]?.ompVersion).toBe("env-version");
+  });
+
   test("failed upload keeps offsets", async () => {
     const { deps } = setup(503);
     const result = await runSync(deps);

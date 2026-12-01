@@ -51,6 +51,7 @@ export async function runSync(d: SyncDeps): Promise<SyncResult> {
     const state = loadState(d.statePath);
     const resolveSessionId = sessionIdResolver(state);
     const pending: FileScan[] = [];
+    let ompVersion = d.ompVersion;
 
     const files = listSessionFiles(d.sessionsDir);
     for (const [i, path] of files.entries()) {
@@ -62,6 +63,7 @@ export async function runSync(d: SyncDeps): Promise<SyncResult> {
         continue; // file vanished or unreadable; retry next run
       }
       if (!scan) continue;
+      if (scan.ompVersion) ompVersion = scan.ompVersion;
       result.badLines += scan.badLines;
       if (scan.state.skip || (!scan.session && scan.calls.length === 0)) {
         state.files[path] = scan.state;
@@ -81,7 +83,7 @@ export async function runSync(d: SyncDeps): Promise<SyncResult> {
         d.token,
         {
           hostname: d.hostname,
-          ompVersion: d.ompVersion,
+          ompVersion,
           extensionVersion: d.extensionVersion,
           sessions: batch.sessions,
           calls: batch.calls,

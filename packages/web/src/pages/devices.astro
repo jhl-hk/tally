@@ -8,10 +8,11 @@ import EmptyState from "../components/EmptyState.astro";
 import PageHeader from "../components/PageHeader.astro";
 import Select from "../components/Select.astro";
 import App from "../layouts/App.astro";
+import { pageFilters } from "../lib/filters";
 import { runtime } from "../lib/runtime";
 
 const { db, baseUrl } = runtime;
-const tz = Astro.cookies.get("tz")?.value ?? "UTC";
+const { tz } = pageFilters(Astro);
 
 let error: string | undefined;
 let created: { name: string; token: string } | undefined;
@@ -37,8 +38,9 @@ if (Astro.request.method === "POST") {
       return Astro.redirect("/devices?notice=token-revoked", 303);
     case "create-token": {
       const name = field("name").trim();
-      if (name) created = { name, token: createIngestToken(db, name) };
-      else error = "Token name is required";
+      if (!name) error = "Token name is required";
+      else if (name.length > 100) error = "Token name must be at most 100 characters";
+      else created = { name, token: createIngestToken(db, name) };
       break;
     }
     default:
@@ -53,8 +55,9 @@ const time = (ts: string | null) => (ts ? fmtTime(ts, tz) : "–");
 
 const config = (extra: Record<string, string>) => JSON.stringify({ url: baseUrl, ...extra }, null, 2);
 
-const th = "type-meta h-10 whitespace-nowrap px-4 text-left font-medium text-fg-muted";
-const td = "h-11 border-b border-line px-4 py-2 whitespace-nowrap type-body";
+const th = "type-meta h-10 whitespace-nowrap px-3 text-left font-medium text-fg-muted first:pl-4 last:pr-4";
+const cell = "h-11 border-b border-line px-3 py-2 type-body first:pl-4 last:pr-4";
+const td = `${cell} whitespace-nowrap`;
 const input =
   "h-9 min-w-0 rounded-xs border border-line bg-surface px-3 type-body-sm text-fg transition-colors placeholder:text-fg-muted hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 const secondary =
@@ -131,7 +134,7 @@ const pre = "type-data overflow-x-auto rounded-xs border border-line bg-inset p-
                     <form method="post" action="/devices" class="flex gap-2">
                       <input type="hidden" name="intent" value="rename" />
                       <input type="hidden" name="id" value={d.id} />
-                      <input name="label" value={d.label ?? ""} placeholder={d.hostname} aria-label={`Label for ${d.hostname}`} class:list={[input, "w-32"]} />
+                      <input name="label" value={d.label ?? ""} placeholder={d.hostname} aria-label={`Label for ${d.hostname}`} class:list={[input, "w-28"]} />
                       <button type="submit" class={secondary}>Save</button>
                     </form>
                   </td>
@@ -140,7 +143,7 @@ const pre = "type-data overflow-x-auto rounded-xs border border-line bg-inset p-
                       <form method="post" action="/devices" class="flex gap-2">
                         <input type="hidden" name="intent" value="merge" />
                         <input type="hidden" name="id" value={d.id} />
-                        <Select name="target" aria-label={`Merge ${d.hostname} into`} class="w-32">
+                        <Select name="target" aria-label={`Merge ${d.hostname} into`} class="w-28">
                           {devices
                             .filter((t) => t.id !== d.id)
                             .map((t) => (
@@ -186,7 +189,7 @@ const pre = "type-data overflow-x-auto rounded-xs border border-line bg-inset p-
             <tbody class="[&>tr:last-child>td]:border-b-0">
               {tokens.map((t) => (
                 <tr class="transition-colors hover:bg-surface-hover">
-                  <td class:list={[td, "font-medium"]}>{t.name}</td>
+                  <td class:list={[cell, "min-w-48 font-medium [overflow-wrap:anywhere]"]}>{t.name}</td>
                   <td class={td}>{time(t.createdAt)}</td>
                   <td class={td}>{time(t.lastUsedAt)}</td>
                   <td class={td}>{t.revokedAt ? <Badge>Revoked</Badge> : <Badge tone="success">Active</Badge>}</td>
@@ -211,11 +214,19 @@ const pre = "type-data overflow-x-auto rounded-xs border border-line bg-inset p-
 
 <script>
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-copy]")) {
-    const source = button.parentElement?.querySelector("[data-copy-source]");
+    const source = button.parentElement?.querySelector<HTMLElement>("[data-copy-source]");
     button.addEventListener("click", async () => {
-      if (!source?.textContent) return;
-      await navigator.clipboard.writeText(source.textContent.trim());
-      button.textContent = "Copied";
+      const text = source?.textContent?.trim();
+      if (!source || !text) return;
+      try {
+        if (!navigator.clipboard) throw new Error("clipboard unavailable");
+        await navigator.clipboard.writeText(text);
+        button.textContent = "Copied";
+      } catch {
+        // No clipboard API (non-HTTPS origin) or permission denied: select the token for a manual copy.
+        getSelection()?.selectAllChildren(source);
+        button.textContent = "Selected";
+      }
       setTimeout(() => (button.textContent = "Copy"), 2000);
     });
   }

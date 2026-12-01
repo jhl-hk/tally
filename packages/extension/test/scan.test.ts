@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { appendFileSync, mkdirSync, truncateSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, statSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { listSessionFiles, scanFile } from "../src/scan";
 import { assistantLine, modelUsageLine, sessionLine, titleLine, toolResultLine, userLine, writeLines } from "./fixtures";
@@ -90,13 +90,36 @@ describe("scanFile", () => {
     const path = join(tempDir(), "s.jsonl");
     writeLines(path, [titleLine("t"), sessionLine({ id: "s1" }), assistantLine("a1")]);
     const first = scanFile(path, undefined, opts);
-    const second = scanFile(path, first?.state, opts);
-    expect(second?.calls).toEqual([]);
-    expect(second?.session).toBeNull();
     appendFileSync(path, `${assistantLine("a2")}\n`);
     const third = scanFile(path, first?.state, opts);
     expect(third?.calls.map((c) => c.entryId)).toEqual(["a2"]);
     expect(third?.session?.sessionId).toBe("s1");
+  });
+
+  test("skips an unchanged file without reading it", () => {
+    const path = join(tempDir(), "s.jsonl");
+    writeLines(path, [titleLine("t"), sessionLine({ id: "s1" }), assistantLine("a1")]);
+    const first = scanFile(path, undefined, opts);
+    expect(first?.state.size).toBe(statSync(path).size);
+    expect(first?.state.mtimeMs).toBe(statSync(path).mtimeMs);
+    expect(scanFile(path, first?.state, opts)).toBeNull();
+  });
+
+  test("rereads a same-size title rewrite with a new mtime", () => {
+    const path = join(tempDir(), "s.jsonl");
+    writeLines(path, [titleLine("old"), sessionLine({ id: "s1" })]);
+    utimesSync(path, 1_000, 1_000);
+    const first = scanFile(path, undefined, opts);
+    writeLines(path, [titleLine("new"), sessionLine({ id: "s1" })]);
+    utimesSync(path, 2_000, 2_000);
+    expect(first?.state.size).toBe(statSync(path).size);
+    expect(scanFile(path, first?.state, opts)?.session?.title).toBe("new");
+  });
+
+  test("rereads the head with 64 KB when the header line exceeds 4 KB", () => {
+    const path = join(tempDir(), "s.jsonl");
+    writeLines(path, [titleLine("x".repeat(6000)), sessionLine({ id: "s1" }), assistantLine("a1")]);
+    expect(scanFile(path, undefined, opts)?.session?.sessionId).toBe("s1");
   });
 
   test("sends the session again when the title changes", () => {

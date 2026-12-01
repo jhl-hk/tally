@@ -61,13 +61,23 @@ export function parseHead(head: string): SessionHeader | "not-session" | "incomp
   return complete.length >= 2 ? "not-session" : "incomplete";
 }
 
-export function readHead(path: string, maxBytes = 64 * 1024): string {
+const HEAD_BYTES = 4096;
+const HEAD_MAX_BYTES = 64 * 1024;
+
+function readPrefix(fd: number, bytes: number): string {
+  const buf = Buffer.allocUnsafe(bytes);
+  const n = readSync(fd, buf, 0, bytes, 0);
+  return buf.subarray(0, n).toString("utf8");
+}
+
+/** Reads 4 KB; rereads up to 64 KB when the head lines do not fit. */
+export function readHead(path: string): string {
   const fd = openSync(path, "r");
   try {
-    const size = Math.min(fstatSync(fd).size, maxBytes);
-    const buf = Buffer.allocUnsafe(size);
-    readSync(fd, buf, 0, size, 0);
-    return buf.toString("utf8");
+    const size = fstatSync(fd).size;
+    const head = readPrefix(fd, Math.min(size, HEAD_BYTES));
+    if (size <= HEAD_BYTES || parseHead(head) !== "incomplete") return head;
+    return readPrefix(fd, Math.min(size, HEAD_MAX_BYTES));
   } finally {
     closeSync(fd);
   }

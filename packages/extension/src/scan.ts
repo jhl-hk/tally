@@ -28,6 +28,8 @@ export function listSessionFiles(root: string): string[] {
 
 export function scanFile(path: string, prev: FileState | undefined, opts: ScanOptions): FileScan | null {
   if (prev?.skip) return null;
+  const { size, mtimeMs } = statSync(path);
+  if (prev && prev.size === size && prev.mtimeMs === mtimeMs) return null;
   const head = parseHead(readHead(path));
   if (head === "incomplete") return null;
   if (head === "not-session") {
@@ -35,7 +37,7 @@ export function scanFile(path: string, prev: FileState | undefined, opts: ScanOp
   }
 
   let offset = prev?.offset ?? 0;
-  if (statSync(path).size < offset) offset = 0;
+  if (size < offset) offset = 0;
   const { lines, nextOffset } = readCompleteLines(path, offset);
 
   const parentPath = head.continuationOf === null ? head.parentSessionPath : null;
@@ -72,6 +74,6 @@ export function scanFile(path: string, prev: FileState | undefined, opts: ScanOp
     session,
     calls,
     badLines,
-    state: { offset: nextOffset, sessionId: head.sessionId, title: head.title },
+    state: { offset: nextOffset, sessionId: head.sessionId, title: head.title, size, mtimeMs },
   };
 }

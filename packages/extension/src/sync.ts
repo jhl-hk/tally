@@ -27,6 +27,8 @@ export interface SyncResult {
   status?: number;
 }
 
+const YIELD_EVERY = 50;
+
 function sessionIdResolver(state: SyncState): (path: string) => string | null {
   return (path) => {
     const known = state.files[path]?.sessionId;
@@ -50,7 +52,9 @@ export async function runSync(d: SyncDeps): Promise<SyncResult> {
     const resolveSessionId = sessionIdResolver(state);
     const pending: FileScan[] = [];
 
-    for (const path of listSessionFiles(d.sessionsDir)) {
+    const files = listSessionFiles(d.sessionsDir);
+    for (const [i, path] of files.entries()) {
+      if (i > 0 && i % YIELD_EVERY === 0) await Bun.sleep(0);
       let scan: FileScan | null;
       try {
         scan = scanFile(path, state.files[path], { hashProject: d.hashProject, resolveSessionId });

@@ -6,6 +6,8 @@ export interface FileState {
   sessionId?: string;
   title?: string;
   skip?: boolean;
+  size?: number;
+  mtimeMs?: number;
 }
 
 export interface SyncState {

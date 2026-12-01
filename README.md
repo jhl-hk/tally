@@ -18,7 +18,7 @@ Passport client redirect URI: `<TALLY_BASE_URL>/auth/callback`.
 
 Image: `ghcr.io/jhl-hk/tally`. Tags: `main` and `sha-<short>` for each push to main; `<version>` and `latest` for each `v*.*.*` tag. Built for linux/amd64.
 
-With Docker Compose: copy `tally.env.example` to `tally.env`, fill it in, then:
+With Docker Compose: copy `.env.example` to `.env`, fill it in, then:
 
 ```sh
 docker compose up -d
@@ -27,7 +27,7 @@ docker compose up -d
 Without Compose:
 
 ```sh
-docker run -d --name tally -p 3000:3000 -v tally-data:/data --env-file tally.env ghcr.io/jhl-hk/tally:main
+docker run -d --name tally -p 3000:3000 -v tally-data:/data --env-file .env ghcr.io/jhl-hk/tally:main
 ```
 
 TLS is handled by the reverse proxy in front of port 3000.

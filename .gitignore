@@ -3,4 +3,4 @@ node_modules/
 *.db
 .worktrees/
 dist/
-tally.env
+.env

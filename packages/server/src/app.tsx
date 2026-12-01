@@ -5,6 +5,7 @@ import { bodyLimit } from "hono/body-limit";
 import type { Context } from "hono";
 import { getCookie } from "hono/cookie";
 import { assetRoutes } from "./assets";
+import { listDevices, mergeDevice, renameDevice } from "./devices";
 import { authRoutes, type OidcClient, requireSession } from "./auth";
 import { parseFilters } from "./filters";
 import { ingestBatch } from "./ingest";
@@ -20,9 +21,10 @@ import {
   sessionsList,
   totals,
 } from "./stats";
-import { verifyIngestToken } from "./tokens";
+import { createIngestToken, listIngestTokens, revokeIngestToken, verifyIngestToken } from "./tokens";
 import { ActivityPage } from "./views/activity";
 import { AnalyticsPage } from "./views/analytics";
+import { DevicesPage, TokenCreatedPage } from "./views/devices";
 import { OverviewPage } from "./views/overview";
 import { SessionDetailPage, SessionsPage } from "./views/sessions";
 
@@ -106,6 +108,38 @@ export function createApp(deps: AppDeps): Hono {
   dash.get("/api/stats/overview", (c) => {
     const f = filters(c);
     return c.json({ totals: totals(deps.db, f), active: activeCounts(deps.db, f), daily: daily(deps.db, f) });
+  });
+
+  dash.get("/devices", (c) =>
+    c.html(<DevicesPage devices={listDevices(deps.db)} tokens={listIngestTokens(deps.db)} tz={filters(c).tz} />),
+  );
+
+  dash.post("/devices/:id/rename", async (c) => {
+    const form = await c.req.parseBody();
+    renameDevice(deps.db, Number(c.req.param("id")), String(form.label ?? ""));
+    return c.redirect("/devices", 303);
+  });
+
+  dash.post("/devices/:id/merge", async (c) => {
+    const form = await c.req.parseBody();
+    try {
+      mergeDevice(deps.db, Number(c.req.param("id")), Number(form.target));
+    } catch (err) {
+      return c.text(String((err as Error).message), 400);
+    }
+    return c.redirect("/devices", 303);
+  });
+
+  dash.post("/tokens", async (c) => {
+    const form = await c.req.parseBody();
+    const name = String(form.name ?? "").trim() || "device";
+    const token = createIngestToken(deps.db, name);
+    return c.html(<TokenCreatedPage name={name} token={token} baseUrl={deps.baseUrl} />);
+  });
+
+  dash.post("/tokens/:id/revoke", (c) => {
+    revokeIngestToken(deps.db, Number(c.req.param("id")));
+    return c.redirect("/devices", 303);
   });
 
   app.route("/", dash);

@@ -85,3 +85,46 @@ describe("pages", () => {
     expect((await app.request("/assets/uplot.min.js")).status).toBe(200);
   });
 });
+
+describe("devices", () => {
+  const post = (path: string, form: Record<string, string>) =>
+    app.request(path, { method: "POST", headers: { cookie }, body: new URLSearchParams(form) });
+
+  test("lists devices", async () => {
+    expect(await (await get("/devices")).text()).toContain("mac");
+  });
+
+  test("creates a token that works for ingest, then revokes it", async () => {
+    const res = await post("/tokens", { name: "laptop" });
+    expect(res.status).toBe(200);
+    const token = (await res.text()).match(/tly_[A-Za-z0-9_-]+/)?.[0] as string;
+    expect(token).toBeDefined();
+    const ingest = (auth: string) =>
+      app.request("/api/ingest", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: auth },
+        body: JSON.stringify(makeBatch([makeCall({ sessionId: "s9", entryId: "z" })], "linux")),
+      });
+    expect((await ingest(`Bearer ${token}`)).status).toBe(200);
+
+    const page = await (await get("/devices")).text();
+    const id = page.match(/\/tokens\/(\d+)\/revoke/)?.[1] as string;
+    expect((await post(`/tokens/${id}/revoke`, {})).status).toBe(303);
+    expect((await ingest(`Bearer ${token}`)).status).toBe(401);
+  });
+
+  test("rename and merge", async () => {
+    const page = await (await get("/devices")).text();
+    const ids = [...page.matchAll(/\/devices\/(\d+)\/rename/g)].map((m) => m[1] as string);
+    expect(ids.length).toBeGreaterThanOrEqual(2);
+    expect((await post(`/devices/${ids[0]}/rename`, { label: "Renamed box" })).status).toBe(303);
+    expect(await (await get("/devices")).text()).toContain("Renamed box");
+    expect((await post(`/devices/${ids[0]}/merge`, { target: ids[0] as string })).status).toBe(400);
+    expect((await post(`/devices/${ids[1]}/merge`, { target: ids[0] as string })).status).toBe(303);
+  });
+
+  test("forms require a session", async () => {
+    const res = await app.request("/tokens", { method: "POST", body: new URLSearchParams({ name: "x" }) });
+    expect(res.status).toBe(302);
+  });
+});

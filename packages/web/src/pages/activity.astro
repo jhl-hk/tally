@@ -9,7 +9,8 @@ import { runtime } from "../lib/runtime";
 
 const { db } = runtime;
 const f = pageFilters(Astro);
-const page = Math.max(1, Math.floor(Number(Astro.url.searchParams.get("page"))) || 1);
+const n = Math.floor(Number(Astro.url.searchParams.get("page")));
+const page = Number.isSafeInteger(n) && n > 1 ? n : 1;
 const { rows, hasMore } = activity(db, f, page);
 
 const pager =

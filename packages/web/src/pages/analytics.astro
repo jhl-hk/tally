@@ -37,10 +37,7 @@ const href = (k: SortKey, d: SortDir) => `/analytics${queryWith(f, { dim, sort: 
 <App title="Analytics" path="/analytics">
   <PageHeader title="Analytics" description={rangeLabel(f)} />
   <FilterBar filters={f} options={filterOptions(db)} hidden={hidden} />
-  <Card title="Daily usage" meta="Tokens and cost" accent>
-    <TrendChart days={daily(db, f)} />
-  </Card>
-  <nav aria-label="Group by" class="mt-8 mb-3 flex flex-wrap items-center gap-1">
+  <nav aria-label="Group by" class="mb-3 flex flex-wrap items-center gap-1">
     <span class="type-meta mr-2 text-fg-muted">Group by</span>
     {
       DIMENSIONS.map((d) => (
@@ -57,6 +54,9 @@ const href = (k: SortKey, d: SortDir) => `/analytics${queryWith(f, { dim, sort: 
       ))
     }
   </nav>
+  <Card title="Daily usage" meta="Tokens and cost" accent class="mb-8">
+    <TrendChart days={daily(db, f)} />
+  </Card>
   <MetricsTable
     rows={groupBy(db, f, dim, sort, dir)}
     keyHeader={LABELS[dim]}

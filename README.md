@@ -25,7 +25,7 @@ TLS is handled by the reverse proxy in front of port 3000.
 
 First login with a different account shows its `sub`; put that value in `TALLY_ALLOWED_AID` if it is yours.
 
-Backup: copy `/data/tally.db` (SQLite, WAL mode; use `sqlite3 /data/tally.db ".backup out.db"` for a consistent copy).
+Backup: the image has no `sqlite3`, so either run `sqlite3 <volume path>/tally.db ".backup backup.db"` on the host (find the path with `docker volume inspect tally-data`) or run `docker run --rm -v tally-data:/data oven/bun:1 bun -e "new (require('bun:sqlite').Database)('/data/tally.db').exec(\"VACUUM INTO '/data/backup.db'\")"`, which writes `backup.db` into the volume.
 
 ## Devices
 

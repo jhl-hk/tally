@@ -40,7 +40,7 @@ Verified against omp v19.1.0.
 
 Session JSONL files under `~/.omp/agent/sessions/**/*.jsonl`, scanned recursively.
 
-- Subagent sessions are nested files `<parent>/<agentId>.jsonl`. Their header carries `parentSession`: the absolute path of the parent file. The extension resolves it to the parent's session id by reading that file's header.
+- Subagent sessions are nested files `<parent>/<agentId>.jsonl`. Their header carries `parentSession`: either the absolute path of the parent file or a bare session id. The extension resolves a path to the parent's session id by reading that file's header and uses a bare id as is. A path to a file that no longer exists resolves to no parent.
 - Records taken:
   - `type: "message"` entries with `role: "assistant"` and a `usage` object. `agent_type` is `main`, or `sub` for nested files. `purpose` is `chat`.
   - Every `type: "model_usage"` entry. `purpose` is the entry's `purpose` (e.g. `compaction:*`, `title`, `cache-warm`, `memory:*`, `commit:message`).

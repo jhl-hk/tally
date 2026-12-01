@@ -1,0 +1,18 @@
+services:
+  tally:
+    image: ghcr.io/jhl-hk/tally:main
+    restart: unless-stopped
+    env_file: tally.env
+    ports:
+      - "3000:3000"
+    volumes:
+      - tally-data:/data
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://localhost:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  tally-data:
+    name: tally-data

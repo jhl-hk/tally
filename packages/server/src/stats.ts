@@ -60,6 +60,26 @@ const FROM = `FROM calls c
   LEFT JOIN sessions s ON s.session_id = c.session_id
   LEFT JOIN devices d ON d.id = c.device_id`;
 
+/** Guards the session-tree walks against parent cycles. */
+const MAX_DEPTH = 32;
+
+/**
+ * Maps every subagent session to the top of its parent chain. A chain stops at a session with no
+ * parent or at a parent that has not been ingested yet, so subagents of subagents roll up to the
+ * root. Sessions without a parent are absent; callers fall back to the session itself.
+ */
+const ROOTS = `WITH RECURSIVE up(session_id, cur, depth) AS (
+    SELECT session_id, parent_session_id, 1 FROM sessions WHERE parent_session_id IS NOT NULL
+    UNION ALL
+    SELECT up.session_id, p.parent_session_id, up.depth + 1
+    FROM up JOIN sessions p ON p.session_id = up.cur
+    WHERE p.parent_session_id IS NOT NULL AND up.depth < ${MAX_DEPTH}
+  ),
+  roots(session_id, root_id) AS MATERIALIZED (
+    SELECT session_id, cur FROM up
+    WHERE NOT EXISTS (SELECT 1 FROM sessions p WHERE p.session_id = up.cur AND p.parent_session_id IS NOT NULL)
+  )`;
+
 const SUMS = `COUNT(*) AS calls,
   COALESCE(SUM(c.input), 0) AS input,
   COALESCE(SUM(c.output), 0) AS output,
@@ -246,11 +266,12 @@ export function sessionsList(
   const offset = (Math.max(1, page) - 1) * pageSize;
   const rows = db
     .query(
-      `SELECT COALESCE(s.parent_session_id, c.session_id) AS rootId,
+      `${ROOTS}
+       SELECT COALESCE(r.root_id, c.session_id) AS rootId,
               MIN(c.ts) AS firstTs, MAX(c.ts) AS lastTs,
-              COUNT(DISTINCT CASE WHEN s.parent_session_id IS NOT NULL THEN c.session_id END) AS subagents,
+              COUNT(DISTINCT CASE WHEN COALESCE(r.root_id, c.session_id) <> c.session_id THEN c.session_id END) AS subagents,
               ${SUMS}
-       ${FROM} ${w.sql}
+       ${FROM} LEFT JOIN roots r ON r.session_id = c.session_id ${w.sql}
        GROUP BY rootId ORDER BY lastTs DESC, rootId LIMIT ? OFFSET ?`,
     )
     .all(...w.params, pageSize + 1, offset) as (Raw & { rootId: string; firstTs: string; lastTs: string; subagents: number })[];
@@ -273,18 +294,26 @@ export function sessionDetail(
   db: Database,
   rootId: string,
 ): { sessions: { sessionId: string; parentSessionId: string | null; title: string; project: string }[]; calls: CallRow[] } {
+  const tree = `WITH RECURSIVE tree(session_id, depth) AS (
+      SELECT ?, 0
+      UNION
+      SELECT s.session_id, tree.depth + 1 FROM sessions s JOIN tree ON s.parent_session_id = tree.session_id
+      WHERE tree.depth < ${MAX_DEPTH}
+    )`;
   const sessions = db
     .query(
-      `SELECT session_id AS sessionId, parent_session_id AS parentSessionId, title, project
-       FROM sessions WHERE session_id = ? OR parent_session_id = ? ORDER BY started_at`,
+      `${tree}
+       SELECT s.session_id AS sessionId, s.parent_session_id AS parentSessionId, s.title, s.project
+       FROM sessions s WHERE s.session_id IN (SELECT session_id FROM tree) ORDER BY s.started_at`,
     )
-    .all(rootId, rootId) as { sessionId: string; parentSessionId: string | null; title: string; project: string }[];
+    .all(rootId) as { sessionId: string; parentSessionId: string | null; title: string; project: string }[];
   const calls = db
     .query(
-      `SELECT ${CALL_COLUMNS} ${FROM}
-       WHERE c.session_id = ? OR c.session_id IN (SELECT session_id FROM sessions WHERE parent_session_id = ?) ORDER BY c.ts`,
+      `${tree}
+       SELECT ${CALL_COLUMNS} ${FROM}
+       WHERE c.session_id IN (SELECT session_id FROM tree) ORDER BY c.ts`,
     )
-    .all(rootId, rootId) as CallRow[];
+    .all(rootId) as CallRow[];
   return { sessions, calls };
 }
 

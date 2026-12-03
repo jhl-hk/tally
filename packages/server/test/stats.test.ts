@@ -39,6 +39,44 @@ beforeAll(() => {
 
 const f = (q: Record<string, string> = {}) => parseFilters({ range: "7d", ...q }, "UTC", NOW);
 
+describe("nested subagents", () => {
+  test("roll up to the root session even when ingested before their parents", () => {
+    const nested = openDb(tempDbPath());
+    // r → m → leaf; the leaf arrives first, the middle session last
+    ingestBatch(
+      nested,
+      makeBatch(
+        [makeCall({ sessionId: "leaf", entryId: "a", ts: "2026-12-01T03:00:00Z", agentType: "sub" })],
+        "mac",
+        [makeSession({ sessionId: "leaf", parentSessionId: "m", title: "" })],
+      ),
+    );
+    ingestBatch(
+      nested,
+      makeBatch([makeCall({ sessionId: "r", entryId: "a", ts: "2026-12-01T01:00:00Z" })], "mac", [
+        makeSession({ sessionId: "r", title: "Root" }),
+      ]),
+    );
+    // before the middle session is known the leaf groups under it
+    expect(sessionsList(nested, f()).rows.map((s) => s.rootId).sort()).toEqual(["m", "r"]);
+    ingestBatch(
+      nested,
+      makeBatch(
+        [makeCall({ sessionId: "m", entryId: "a", ts: "2026-12-01T02:00:00Z", agentType: "sub" })],
+        "mac",
+        [makeSession({ sessionId: "m", parentSessionId: "r", title: "" })],
+      ),
+    );
+    const { rows } = sessionsList(nested, f());
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ rootId: "r", title: "Root", calls: 3, subagents: 2 });
+    const d = sessionDetail(nested, "r");
+    expect(d.sessions.map((s) => s.sessionId).sort()).toEqual(["leaf", "m", "r"]);
+    expect(d.calls.map((c) => c.sessionId)).toEqual(["r", "m", "leaf"]);
+    nested.close();
+  });
+});
+
 describe("totals", () => {
   test("matches hand-computed sums", () => {
     const t = totals(db, f());

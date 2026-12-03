@@ -1,8 +1,6 @@
-import { openDb } from "@tally/server/db";
+import { openDb, REQUIRED_ENV } from "@tally/server/db";
 
-const REQUIRED = ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "TALLY_BASE_URL", "TALLY_ALLOWED_AID"];
-
-const missing = REQUIRED.filter((k) => !process.env[k]);
+const missing = REQUIRED_ENV.filter((k) => !process.env[k]);
 if (missing.length > 0) {
   console.error(`tally: missing environment variables: ${missing.join(", ")}`);
   process.exit(1);

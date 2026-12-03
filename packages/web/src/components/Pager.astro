@@ -1,0 +1,35 @@
+---
+import type { Filters } from "@tally/server/filters";
+import { queryWith } from "../lib/filters";
+
+interface Props {
+  /** Page path, e.g. `/activity`. */
+  path: string;
+  filters: Filters;
+  page: number;
+  hasMore: boolean;
+}
+
+const { path, filters: f, page, hasMore } = Astro.props;
+
+const pager =
+  "type-label inline-flex h-9 items-center rounded-xs border border-line bg-surface px-4 text-fg transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+---
+
+{
+  (page > 1 || hasMore) && (
+    <nav aria-label="Pagination" class="mt-4 flex items-center gap-2">
+      {page > 1 && (
+        <a href={`${path}${queryWith(f, { page: page > 2 ? String(page - 1) : undefined })}`} rel="prev" class={pager}>
+          Newer
+        </a>
+      )}
+      <span class="type-meta ml-auto text-fg-muted">Page {page}</span>
+      {hasMore && (
+        <a href={`${path}${queryWith(f, { page: String(page + 1) })}`} rel="next" class={pager}>
+          Older
+        </a>
+      )}
+    </nav>
+  )
+}

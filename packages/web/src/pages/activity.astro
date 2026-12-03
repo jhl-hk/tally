@@ -3,39 +3,20 @@ import { activity, filterOptions } from "@tally/server/stats";
 import CallsTable from "../components/CallsTable.astro";
 import FilterBar from "../components/FilterBar.astro";
 import PageHeader from "../components/PageHeader.astro";
+import Pager from "../components/Pager.astro";
 import App from "../layouts/App.astro";
-import { pageFilters, queryWith, rangeLabel } from "../lib/filters";
+import { pageFilters, pageParam, rangeLabel } from "../lib/filters";
 import { runtime } from "../lib/runtime";
 
 const { db } = runtime;
 const f = pageFilters(Astro);
-const n = Math.floor(Number(Astro.url.searchParams.get("page")));
-const page = Number.isSafeInteger(n) && n > 1 ? n : 1;
+const page = pageParam(Astro.url);
 const { rows, hasMore } = activity(db, f, page);
-
-const pager =
-  "type-label inline-flex h-9 items-center rounded-xs border border-line bg-surface px-4 text-fg transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 ---
 
 <App title="Activity" path="/activity">
   <PageHeader title="Activity" description={rangeLabel(f)} />
-  <FilterBar filters={f} options={filterOptions(db)} />
-  <CallsTable rows={rows} tz={f.tz} />
-  {
-    (page > 1 || hasMore) && (
-      <nav aria-label="Pagination" class="mt-4 flex items-center gap-2">
-        {page > 1 && (
-          <a href={`/activity${queryWith(f, { page: page > 2 ? String(page - 1) : undefined })}`} rel="prev" class={pager}>
-            Newer
-          </a>
-        )}
-        <span class="type-meta ml-auto text-fg-muted">Page {page}</span>
-        {hasMore && (
-          <a href={`/activity${queryWith(f, { page: String(page + 1) })}`} rel="next" class={pager}>
-            Older
-          </a>
-        )}
-      </nav>
-    )
-  }
+  <FilterBar filters={f} options={filterOptions(db, f)} />
+  <CallsTable rows={rows} tz={f.tz} empty={page > 1 ? "No more calls. Go back to newer pages." : undefined} />
+  <Pager path="/activity" filters={f} page={page} hasMore={hasMore} />
 </App>

@@ -9,7 +9,13 @@ import { makeBatch, makeCall, makeSession, sessionCookie } from "../../server/te
 const WEB = join(import.meta.dir, "..");
 const AID = "aid-owner";
 const TITLE = "<script>alert(1)</script>";
-const ALL = "range=custom&from=2020-01-01&to=2099-12-31";
+const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+/** Around now, where the main seed lives (no `tz` cookie, so UTC). */
+const ALL = `range=custom&from=${day(-2)}&to=${day(1)}`;
+/** One past day holding PAGED_ROWS calls, each in its own session: one more than a page. */
+const PAGED = "range=custom&from=2019-06-01&to=2019-06-01";
+const PAGED_ROWS = 101;
+const EMPTY = "range=custom&from=2018-01-01&to=2018-01-31";
 
 let dir: string;
 let server: Subprocess;
@@ -42,8 +48,9 @@ async function waitReady(): Promise<void> {
   throw new Error("server did not start");
 }
 
-/** Body of the first table on the page. */
-const tbody = (html: string) => html.split("<tbody")[1] ?? "";
+/** Body of the last table on the page: the data table (a chart's screen-reader table comes before it). */
+const tbody = (html: string) => html.split("<tbody").at(-1) ?? "";
+const rowCount = (html: string) => tbody(html).split("<tr").length - 1;
 
 beforeAll(async () => {
   const build = Bun.spawnSync(["bunx", "--bun", "astro", "build"], { cwd: WEB, stdout: "ignore", stderr: "pipe" });
@@ -72,6 +79,18 @@ beforeAll(async () => {
     makeBatch(
       ["e3", "e5", "e6"].map((entryId) => makeCall({ sessionId: "s3", entryId, ts, model: "cheap-model", costTotal: 0.0001 })),
       "linux",
+    ),
+  );
+  const paged = Array.from({ length: PAGED_ROWS }, (_, i) => {
+    const id = `p${String(i).padStart(3, "0")}`;
+    return { id, ts: new Date(Date.UTC(2019, 5, 1, 0, i)).toISOString() };
+  });
+  ingestBatch(
+    db,
+    makeBatch(
+      paged.map(({ id, ts }) => makeCall({ sessionId: id, entryId: id, ts })),
+      "old-box",
+      paged.map(({ id, ts }) => makeSession({ sessionId: id, startedAt: ts, title: id })),
     ),
   );
   cookie = await sessionCookie(getSessionSecret(db), AID);
@@ -142,7 +161,7 @@ describe("start script", () => {
 
 describe("middleware", () => {
   test("redirects unauthenticated page requests to login", async () => {
-    for (const path of ["/", "/analytics", "/sessions", "/devices"]) {
+    for (const path of ["/", "/analytics", "/activity", "/sessions", "/sessions/s1", "/devices"]) {
       const res = await get(path, false);
       expect(res.status).toBe(302);
       expect(res.headers.get("location")).toBe("/auth/login");
@@ -244,6 +263,61 @@ describe("pages", () => {
       expect(html).not.toContain(TITLE);
       expect(html).toContain("&lt;script&gt;");
     }
+  });
+
+  test("activity pages through calls", async () => {
+    const first = await (await get(`/activity?${PAGED}`)).text();
+    expect(rowCount(first)).toBe(PAGED_ROWS - 1);
+    expect(first).toMatch(/href="[^"]*page=2[^"]*" rel="next"/);
+    expect(first).not.toContain('rel="prev"');
+
+    const second = await (await get(`/activity?${PAGED}&page=2`)).text();
+    expect(rowCount(second)).toBe(1);
+    expect(second).toContain('rel="prev"');
+    expect(second).not.toContain('rel="next"');
+
+    expect(await (await get(`/activity?${PAGED}&page=99`)).text()).toContain("No more calls");
+  });
+
+  test("sessions pages through sessions, newest first", async () => {
+    const first = await (await get(`/sessions?${PAGED}`)).text();
+    expect(rowCount(first)).toBe(PAGED_ROWS - 1);
+    expect(tbody(first)).toContain("/sessions/p100");
+    expect(tbody(first)).not.toContain("/sessions/p000");
+    expect(first).toContain('rel="next"');
+
+    const second = await (await get(`/sessions?${PAGED}&page=2`)).text();
+    expect(rowCount(second)).toBe(1);
+    expect(tbody(second)).toContain("/sessions/p000");
+    expect(second).toContain('rel="prev"');
+    expect(second).not.toContain('rel="next"');
+  });
+
+  test("a range without calls shows the empty state", async () => {
+    for (const path of ["/activity", "/sessions"]) {
+      const html = await (await get(`${path}?${EMPTY}`)).text();
+      expect(html).toContain("No data for this range");
+      expect(html).not.toContain("<tbody");
+    }
+  });
+
+  test("device and model filters narrow the calls", async () => {
+    const linux = (await (await get(`/activity?${ALL}`)).text()).match(/<option value="(\d+)"[^>]*>\s*linux\s*<\/option>/)?.[1];
+    expect(linux).toBeDefined();
+    const byDevice = tbody(await (await get(`/activity?${ALL}&device=${linux}`)).text());
+    expect(byDevice).toContain("cheap-model");
+    expect(byDevice).not.toContain("gpt-x");
+    expect(byDevice).not.toContain("claude-opus-5-5");
+
+    const byModel = tbody(await (await get(`/activity?${ALL}&model=gpt-x`)).text());
+    expect(byModel).toContain("gpt-x");
+    expect(byModel).not.toContain("cheap-model");
+    expect(byModel).not.toContain("claude-opus-5-5");
+  });
+
+  test("a known notice shows a toast", async () => {
+    expect(await (await get("/devices?notice=device-renamed")).text()).toContain('data-message="Device renamed"');
+    expect(await (await get("/devices?notice=bogus")).text()).not.toContain("data-message=");
   });
 });
 

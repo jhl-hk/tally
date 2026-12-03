@@ -1,4 +1,6 @@
 ---
+import { fmtCost, fmtTokens } from "@tally/server/format";
+
 interface Props {
   days: { date: string; totalTokens: number; cost: number }[];
 }
@@ -9,9 +11,32 @@ const data = days.map(({ date, totalTokens, cost }) => ({ date, totalTokens, cos
 
 <div
   data-trend={JSON.stringify(data)}
+  aria-hidden="true"
   class="min-h-[272px] w-full min-w-0 [&_.u-label]:font-medium [&_.u-legend]:type-body-sm [&_.u-legend]:mt-2 [&_.u-legend]:text-fg-muted [&_.u-value]:font-mono [&_.u-value]:text-fg"
 >
 </div>
+<!-- The chart is a canvas: screen readers get the same numbers as a table. -->
+<table class="sr-only">
+  <caption>Tokens and cost per day</caption>
+  <thead>
+    <tr>
+      <th scope="col">Day</th>
+      <th scope="col">Tokens</th>
+      <th scope="col">Cost</th>
+    </tr>
+  </thead>
+  <tbody>
+    {
+      data.map((d) => (
+        <tr>
+          <th scope="row">{d.date}</th>
+          <td>{fmtTokens(d.totalTokens)}</td>
+          <td>{fmtCost(d.cost)}</td>
+        </tr>
+      ))
+    }
+  </tbody>
+</table>
 
 <script>
   import "../scripts/chart";

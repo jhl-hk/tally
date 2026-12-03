@@ -153,10 +153,11 @@ const KEY_SQL: Record<Exclude<Dimension, "day">, { key: string; label: string }>
 
 type Grouped = Metrics & { key: string; label: string };
 
+/** Quarter-hour buckets: every real UTC offset is a multiple of 15 minutes, so each bucket maps to one local day. */
 function hourly(db: Database, f: Filters): (Raw & { hour: string })[] {
   const w = where(f);
   return db
-    .query(`SELECT strftime('%Y-%m-%dT%H:00:00Z', c.ts) AS hour, ${SUMS} ${FROM} ${w.sql} GROUP BY hour ORDER BY hour`)
+    .query(`SELECT strftime('%Y-%m-%dT%H:', c.ts) || printf('%02d', CAST(strftime('%M', c.ts) AS INTEGER) / 15 * 15) || ':00Z' AS hour, ${SUMS} ${FROM} ${w.sql} GROUP BY hour ORDER BY hour`)
     .all(...w.params) as (Raw & { hour: string })[];
 }
 
@@ -235,8 +236,14 @@ export function daily(db: Database, f: Filters): { date: string; totalTokens: nu
   return out;
 }
 
-export function sessionsList(db: Database, f: Filters, limit = 200): SessionSummary[] {
+export function sessionsList(
+  db: Database,
+  f: Filters,
+  page = 1,
+  pageSize = 100,
+): { rows: SessionSummary[]; hasMore: boolean } {
   const w = where(f);
+  const offset = (Math.max(1, page) - 1) * pageSize;
   const rows = db
     .query(
       `SELECT COALESCE(s.parent_session_id, c.session_id) AS rootId,
@@ -244,14 +251,14 @@ export function sessionsList(db: Database, f: Filters, limit = 200): SessionSumm
               COUNT(DISTINCT CASE WHEN s.parent_session_id IS NOT NULL THEN c.session_id END) AS subagents,
               ${SUMS}
        ${FROM} ${w.sql}
-       GROUP BY rootId ORDER BY lastTs DESC LIMIT ?`,
+       GROUP BY rootId ORDER BY lastTs DESC, rootId LIMIT ? OFFSET ?`,
     )
-    .all(...w.params, limit) as (Raw & { rootId: string; firstTs: string; lastTs: string; subagents: number })[];
+    .all(...w.params, pageSize + 1, offset) as (Raw & { rootId: string; firstTs: string; lastTs: string; subagents: number })[];
   const meta = db.query(
     `SELECT s.title, s.project, COALESCE(d.label, d.hostname) AS device
      FROM sessions s LEFT JOIN devices d ON d.id = s.device_id WHERE s.session_id = ?`,
   );
-  return rows.map((r) => {
+  const summaries = rows.slice(0, pageSize).map((r) => {
     const m = (meta.get(r.rootId) as { title: string; project: string; device: string } | null) ?? {
       title: "",
       project: "",
@@ -259,6 +266,7 @@ export function sessionsList(db: Database, f: Filters, limit = 200): SessionSumm
     };
     return { ...derive(r), ...m, title: m.title || r.rootId };
   });
+  return { rows: summaries, hasMore: rows.length > pageSize };
 }
 
 export function sessionDetail(
@@ -274,7 +282,7 @@ export function sessionDetail(
   const calls = db
     .query(
       `SELECT ${CALL_COLUMNS} ${FROM}
-       WHERE c.session_id = ? OR s.parent_session_id = ? ORDER BY c.ts`,
+       WHERE c.session_id = ? OR c.session_id IN (SELECT session_id FROM sessions WHERE parent_session_id = ?) ORDER BY c.ts`,
     )
     .all(rootId, rootId) as CallRow[];
   return { sessions, calls };
@@ -289,21 +297,24 @@ export function activity(db: Database, f: Filters, page: number, pageSize = 100)
   return { rows: rows.slice(0, pageSize), hasMore: rows.length > pageSize };
 }
 
-export function filterOptions(db: Database): {
+/** Choices for the filter bar, limited to values seen in the selected date range. */
+export function filterOptions(db: Database, f: Filters): {
   devices: { id: number; label: string }[];
   providers: string[];
   models: string[];
   projects: string[];
   purposes: string[];
 } {
-  const col = (sql: string) => (db.query(sql).all() as { v: string }[]).map((r) => r.v);
+  const col = (sql: string) => (db.query(sql).all(f.from, f.to) as { v: string }[]).map((r) => r.v);
   return {
     devices: db
       .query("SELECT id, COALESCE(label, hostname) AS label FROM devices WHERE merged_into IS NULL ORDER BY label")
       .all() as { id: number; label: string }[],
-    providers: col("SELECT DISTINCT provider AS v FROM calls ORDER BY v"),
-    models: col("SELECT DISTINCT model AS v FROM calls ORDER BY v"),
-    projects: col("SELECT DISTINCT project AS v FROM sessions ORDER BY v"),
-    purposes: col("SELECT DISTINCT purpose AS v FROM calls ORDER BY v"),
+    providers: col("SELECT DISTINCT provider AS v FROM calls WHERE ts >= ? AND ts < ? ORDER BY v"),
+    models: col("SELECT DISTINCT model AS v FROM calls WHERE ts >= ? AND ts < ? ORDER BY v"),
+    projects: col(
+      "SELECT DISTINCT s.project AS v FROM calls c JOIN sessions s ON s.session_id = c.session_id WHERE c.ts >= ? AND c.ts < ? ORDER BY v",
+    ),
+    purposes: col("SELECT DISTINCT purpose AS v FROM calls WHERE ts >= ? AND ts < ? ORDER BY v"),
   };
 }

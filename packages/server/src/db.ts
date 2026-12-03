@@ -3,6 +3,9 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 
+/** Env vars the server refuses to start without. */
+export const REQUIRED_ENV = ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "TALLY_BASE_URL", "TALLY_ALLOWED_AID"] as const;
+
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS devices (
   id INTEGER PRIMARY KEY,

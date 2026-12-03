@@ -4,9 +4,18 @@ services:
     restart: unless-stopped
     env_file: .env
     ports:
-      - "3000:3000"
+      # loopback only: put a TLS reverse proxy in front (see docs/deployment.md)
+      - "127.0.0.1:3000:3000"
     volumes:
       - tally-data:/data
+    # the app writes only to /data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
       test: ["CMD", "bun", "-e", "fetch('http://localhost:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 30s

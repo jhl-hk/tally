@@ -54,6 +54,8 @@ export async function runSync(d: SyncDeps): Promise<SyncResult> {
     let ompVersion = state.ompVersion ?? d.ompVersion;
 
     const files = listSessionFiles(d.sessionsDir);
+    const present = new Set(files);
+    for (const path of Object.keys(state.files)) if (!present.has(path)) delete state.files[path];
     for (const [i, path] of files.entries()) {
       if (i > 0 && i % YIELD_EVERY === 0) await Bun.sleep(0);
       let scan: FileScan | null;

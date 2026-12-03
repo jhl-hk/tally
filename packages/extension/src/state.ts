@@ -36,6 +36,18 @@ export function saveState(path: string, state: SyncState): void {
   renameSync(tmp, path);
 }
 
+/** False only when the pid in the lock file is certainly gone (e.g. omp exited mid-sync). */
+function holderAlive(path: string): boolean {
+  const pid = Number(readFileSync(path, "utf8"));
+  if (!Number.isInteger(pid) || pid <= 0) return true;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code !== "ESRCH";
+  }
+}
+
 export function acquireLock(
   path: string,
   staleMs: number,
@@ -67,7 +79,7 @@ export function acquireLock(
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== "EEXIST") return null;
       try {
-        if (now() - statSync(path).mtimeMs < staleMs) return null;
+        if (now() - statSync(path).mtimeMs < staleMs && holderAlive(path)) return null;
         unlinkSync(path);
       } catch {
         return null;

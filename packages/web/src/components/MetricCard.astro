@@ -12,6 +12,6 @@ const { label, value, hint } = Astro.props;
 
 <Card>
   <div class="type-meta text-fg-muted">{label}</div>
-  <div class="type-title-2 mt-2 truncate font-mono tabular-nums">{value}</div>
+  <div class="type-title-2 mt-2 truncate font-mono tabular-nums" title={value}>{value}</div>
   {hint && <div class="type-body-sm mt-1 text-fg-muted">{hint}</div>}
 </Card>

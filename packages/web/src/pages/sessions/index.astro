@@ -4,12 +4,15 @@ import { filterOptions, sessionsList } from "@tally/server/stats";
 import DataTable, { type Column } from "../../components/DataTable.astro";
 import FilterBar from "../../components/FilterBar.astro";
 import PageHeader from "../../components/PageHeader.astro";
+import Pager from "../../components/Pager.astro";
 import App from "../../layouts/App.astro";
-import { pageFilters, rangeLabel } from "../../lib/filters";
+import { pageFilters, pageParam, rangeLabel } from "../../lib/filters";
 import { runtime } from "../../lib/runtime";
 
 const { db } = runtime;
 const f = pageFilters(Astro);
+const page = pageParam(Astro.url);
+const { rows: sessions, hasMore } = sessionsList(db, f, page);
 
 const columns: Column[] = [
   { key: "title", label: "Session", wrap: true, href: (r) => `/sessions/${encodeURIComponent(String(r.rootId))}` },
@@ -23,7 +26,7 @@ const columns: Column[] = [
   { key: "cost", label: "Cost", numeric: true },
 ];
 
-const rows = sessionsList(db, f).map((s) => ({
+const rows = sessions.map((s) => ({
   rootId: s.rootId,
   title: s.title,
   project: s.project,
@@ -39,6 +42,7 @@ const rows = sessionsList(db, f).map((s) => ({
 
 <App title="Sessions" path="/sessions">
   <PageHeader title="Sessions" description={rangeLabel(f)} />
-  <FilterBar filters={f} options={filterOptions(db)} />
-  <DataTable columns={columns} rows={rows} />
+  <FilterBar filters={f} options={filterOptions(db, f)} />
+  <DataTable columns={columns} rows={rows} empty={page > 1 ? "No more sessions. Go back to newer pages." : undefined} />
+  <Pager path="/sessions" filters={f} page={page} hasMore={hasMore} />
 </App>

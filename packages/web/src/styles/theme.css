@@ -11,6 +11,8 @@
   --color-line-strong: var(--line-strong);
   --color-accent: var(--accent);
   --color-accent-text: var(--accent-text);
+  --color-on-accent: var(--on-accent);
+  --color-scrim: var(--scrim);
   --color-focus: var(--focus);
   --color-success: var(--success);
   --color-success-bg: var(--success-bg);
@@ -26,6 +28,7 @@
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
   --color-chart-6: var(--chart-6);
+  --shadow-overlay: var(--overlay-shadow);
 }
 
 @theme {
@@ -48,6 +51,9 @@
   --line-strong: oklch(0.855 0.008 65);
   --accent: oklch(0.784 0.171 72.5);
   --accent-text: oklch(0.46 0.11 72.5);
+  --on-accent: oklch(0.2 0.006 65);
+  --scrim: oklch(0.2 0.006 65 / 0.4);
+  --overlay-shadow: 0 8px 24px oklch(0.2 0.006 65 / 0.12);
   --focus: oklch(0.55 0.16 72.5);
   --success: oklch(0.48 0.12 150);
   --success-bg: oklch(0.96 0.04 150);
@@ -77,6 +83,9 @@
   --line-strong: oklch(0.34 0.009 65);
   --accent: oklch(0.737 0.178 72.5);
   --accent-text: oklch(0.737 0.178 72.5);
+  --on-accent: oklch(0.165 0.005 65);
+  --scrim: oklch(0.1 0.004 65 / 0.6);
+  --overlay-shadow: 0 8px 24px oklch(0.1 0.004 65 / 0.5);
   --focus: oklch(0.831 0.162 72.5);
   --success: oklch(0.85 0.11 150);
   --success-bg: oklch(0.28 0.05 150);

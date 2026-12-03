@@ -1,3 +1,4 @@
+import { fmtCost } from "@tally/server/format";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 import { THEME_EVENT } from "./theme";
@@ -11,7 +12,6 @@ interface Day {
 const HEIGHT = 240;
 const FONT = '11px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
 const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
-const usd = (v: number) => `$${v.toFixed(v !== 0 && Math.abs(v) < 1 ? 3 : 2)}`;
 const day = new Intl.DateTimeFormat("en", { month: "short", day: "numeric" });
 const fromZero: uPlot.Scale.Range = (_u, _min, max) => [0, max > 0 ? max * 1.1 : 1];
 
@@ -46,7 +46,7 @@ function options(el: HTMLElement): uPlot.Options {
     axes: [
       axis,
       { ...axis, scale: "tokens", size: 56, values: (_u, vals) => vals.map((v) => compact.format(v)) },
-      { ...axis, scale: "cost", side: 1, size: 64, grid: { show: false }, values: (_u, vals) => vals.map(usd) },
+      { ...axis, scale: "cost", side: 1, size: 64, grid: { show: false }, values: (_u, vals) => vals.map(fmtCost) },
     ],
     series: [
       { label: "Day", value: (_u, ts) => (ts == null ? "–" : day.format(ts * 1000)) },
@@ -64,7 +64,7 @@ function options(el: HTMLElement): uPlot.Options {
         stroke: cost,
         width: 2,
         points: { size: 5, fill: cost },
-        value: (_u, v) => (v == null ? "–" : usd(v)),
+        value: (_u, v) => (v == null ? "–" : fmtCost(v)),
       },
     ],
   };

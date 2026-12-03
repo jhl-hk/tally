@@ -36,7 +36,7 @@ const href = (k: SortKey, d: SortDir) => `/analytics${queryWith(f, { dim, sort: 
 
 <App title="Analytics" path="/analytics">
   <PageHeader title="Analytics" description={rangeLabel(f)} />
-  <FilterBar filters={f} options={filterOptions(db)} hidden={hidden} />
+  <FilterBar filters={f} options={filterOptions(db, f)} hidden={hidden} />
   <nav aria-label="Group by" class="mb-3 flex flex-wrap items-center gap-1">
     <span class="type-meta mr-2 text-fg-muted">Group by</span>
     {

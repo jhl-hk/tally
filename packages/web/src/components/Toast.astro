@@ -12,22 +12,25 @@ const message = MESSAGES.get(Astro.url.searchParams.get("notice") ?? "");
   message && (
     <div
       data-toast
-      role="status"
-      class="fixed right-4 bottom-4 z-50 flex max-w-[calc(100vw-2rem)] items-center gap-3 rounded-m border border-line bg-surface px-5 py-3.5 text-fg shadow-lg transition-[opacity,translate] duration-300 data-[leaving]:translate-y-2 data-[leaving]:opacity-0 md:right-6 md:bottom-6"
+      data-message={message}
+      class="fixed right-4 bottom-4 z-50 flex max-w-[calc(100vw-2rem)] items-center gap-3 rounded-m border border-line bg-surface px-5 py-3.5 text-fg shadow-overlay transition-[opacity,translate] duration-300 data-[leaving]:translate-y-2 data-[leaving]:opacity-0 md:right-6 md:bottom-6"
     >
       <span aria-hidden="true" class="size-2 shrink-0 rounded-xs bg-success" />
-      <span class="type-label">{message}</span>
+      <span data-toast-text role="status" class="type-label" />
     </div>
   )
 }
 
 <script>
   const toast = document.querySelector<HTMLElement>("[data-toast]");
-  if (toast) {
+  const text = toast?.querySelector<HTMLElement>("[data-toast-text]");
+  if (toast && text) {
     // Drop the notice from the address bar so a reload does not show it again.
     const url = new URL(location.href);
     url.searchParams.delete("notice");
     history.replaceState(history.state, "", url);
+    // Screen readers announce changes to a live region, not text present at load: fill it after the region exists.
+    setTimeout(() => (text.textContent = toast.dataset.message ?? ""), 100);
     setTimeout(() => {
       toast.dataset.leaving = "";
       toast.addEventListener("transitionend", () => toast.remove(), { once: true });

@@ -41,9 +41,22 @@ describe("acquireLock", () => {
     utimesSync(path, old, old);
     expect(acquireLock(path, 60_000)).not.toBeNull();
   });
+  test("takes over a fresh lock whose process is gone", () => {
+    const path = join(tempDir(), "sync.lock");
+    const dead = Bun.spawnSync(["true"]).pid;
+    writeFileSync(path, String(dead));
+    expect(acquireLock(path, 60_000)).not.toBeNull();
+  });
 });
 
 describe("loadConfig", () => {
+  test("resolves a relative tokenFile against the config folder", () => {
+    const dir = tempDir();
+    writeFileSync(join(dir, "token"), "tly_rel");
+    const path = join(dir, "config.json");
+    writeFileSync(path, JSON.stringify({ url: "https://t.example.com", tokenFile: "token" }));
+    expect(loadConfig(path)?.token).toBe("tly_rel");
+  });
   test("missing file returns null", () => {
     expect(loadConfig(join(tempDir(), "config.json"))).toBeNull();
   });

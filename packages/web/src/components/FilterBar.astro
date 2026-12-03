@@ -40,8 +40,8 @@ const custom = f.range === "custom";
     {RANGES.map(([v, label]) => <option value={v} selected={v === f.range}>{label}</option>)}
   </Select>
   <div data-custom-range hidden={!custom} class="col-span-2 grid grid-cols-2 gap-2 sm:col-span-1 sm:flex sm:items-center">
-    <input type="date" name="from" aria-label="From" value={f.fromDate} disabled={!custom} class={dateInput} />
-    <input type="date" name="to" aria-label="To" value={f.toDate} disabled={!custom} class={dateInput} />
+    <input type="date" name="from" aria-label="From" value={f.fromDate} max={f.toDate} required={custom} disabled={!custom} class={dateInput} />
+    <input type="date" name="to" aria-label="To" value={f.toDate} min={f.fromDate} required={custom} disabled={!custom} class={dateInput} />
   </div>
   {
     selects.map((s) => (
@@ -57,7 +57,7 @@ const custom = f.range === "custom";
   }
   <button
     type="submit"
-    class="col-span-2 h-9 rounded-xs bg-accent px-4 type-label text-black transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas sm:col-span-1"
+    class="col-span-2 h-9 rounded-xs bg-accent px-4 type-label text-on-accent transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas sm:col-span-1"
   >
     Apply
   </button>
@@ -67,12 +67,20 @@ const custom = f.range === "custom";
   for (const form of document.querySelectorAll<HTMLFormElement>("[data-filter-bar]")) {
     const range = form.querySelector<HTMLSelectElement>("[data-range]");
     const box = form.querySelector<HTMLElement>("[data-custom-range]");
-    if (!range || !box) continue;
+    const from = form.querySelector<HTMLInputElement>("input[name=from]");
+    const to = form.querySelector<HTMLInputElement>("input[name=to]");
+    if (!range || !box || !from || !to) continue;
     const sync = () => {
       const custom = range.value === "custom";
       box.hidden = !custom;
-      for (const input of box.querySelectorAll("input")) input.disabled = !custom;
+      // A blank or reversed custom range would fall back to the default; let the browser block it instead.
+      for (const input of [from, to]) {
+        input.disabled = !custom;
+        input.required = custom;
+      }
     };
+    from.addEventListener("change", () => (to.min = from.value));
+    to.addEventListener("change", () => (from.max = to.value));
     range.addEventListener("change", sync);
     sync();
   }

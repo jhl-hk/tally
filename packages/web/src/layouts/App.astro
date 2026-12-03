@@ -53,3 +53,22 @@ const items = NAV.map((n) => ({
     <Toast />
   </body>
 </html>
+
+<script>
+  // POST forms: ask first when the form carries `data-confirm`, then lock the submit buttons so a double click sends one request.
+  document.addEventListener("submit", (e) => {
+    const form = e.target;
+    if (!(form instanceof HTMLFormElement) || form.method !== "post") return;
+    const question = form.dataset.confirm;
+    if (question && !confirm(question)) {
+      e.preventDefault();
+      return;
+    }
+    for (const button of form.querySelectorAll<HTMLButtonElement>("button[type=submit]")) button.disabled = true;
+  });
+  // Back/forward cache restores the page as it was left: unlock the buttons again.
+  addEventListener("pageshow", (e: PageTransitionEvent) => {
+    if (!e.persisted) return;
+    for (const button of document.querySelectorAll<HTMLButtonElement>("form[method=post] button[type=submit]")) button.disabled = false;
+  });
+</script>

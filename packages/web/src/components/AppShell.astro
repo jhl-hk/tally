@@ -15,7 +15,7 @@ const { items } = Astro.props;
     <div
       data-drawer-backdrop
       aria-hidden="true"
-      class="fixed inset-0 z-30 bg-black/40 opacity-0 pointer-events-none transition-opacity duration-200 group-data-[drawer=open]/shell:opacity-100 group-data-[drawer=open]/shell:pointer-events-auto md:hidden"
+      class="fixed inset-0 z-30 bg-scrim opacity-0 pointer-events-none transition-opacity duration-200 group-data-[drawer=open]/shell:opacity-100 group-data-[drawer=open]/shell:pointer-events-auto md:hidden"
     >
     </div>
     <Sidebar items={items} />
@@ -32,12 +32,16 @@ const { items } = Astro.props;
   if (shell) {
     const toggle = shell.querySelector<HTMLButtonElement>("[data-drawer-toggle]");
     const drawer = shell.querySelector<HTMLElement>("[data-drawer]");
+    // Everything the overlay covers on small screens; the toggle stays reachable to close the drawer.
+    const covered = [...shell.querySelectorAll<HTMLElement>("main, header > :not([data-drawer-toggle])")];
     const desktop = matchMedia("(min-width: 48rem)");
     const set = (open: boolean) => {
       shell.dataset.drawer = open ? "open" : "closed";
       toggle?.setAttribute("aria-expanded", String(open));
-      // The off-canvas drawer stays out of the tab order while closed.
+      toggle?.setAttribute("aria-label", open ? "Close navigation" : "Open navigation");
+      // The off-canvas drawer stays out of the tab order while closed, and the content behind it while open.
       if (drawer) drawer.inert = !open && !desktop.matches;
+      for (const el of covered) el.inert = open && !desktop.matches;
       if (open) drawer?.querySelector<HTMLElement>("a")?.focus();
     };
     set(false);

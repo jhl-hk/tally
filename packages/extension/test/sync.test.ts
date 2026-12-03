@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { appendFileSync } from "node:fs";
+import { appendFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { IngestBatch } from "@tally/shared";
 import { loadState } from "../src/state";
@@ -90,6 +90,16 @@ describe("runSync", () => {
     appendFileSync(parent, `${assistantLine("a2")}\n`);
     await runSync(deps);
     expect(sent.flatMap((b) => b.calls).map((c) => c.entryId)).toEqual(["a2"]);
+  });
+
+  test("forgets state for deleted session files", async () => {
+    const { deps } = setup();
+    await runSync(deps);
+    const child = join(deps.sessionsDir, "-w/2026_p/Child.jsonl");
+    expect(loadState(deps.statePath).files[child]).toBeDefined();
+    rmSync(child);
+    await runSync(deps);
+    expect(loadState(deps.statePath).files[child]).toBeUndefined();
   });
 
   test("sends one empty heartbeat batch when nothing is pending", async () => {

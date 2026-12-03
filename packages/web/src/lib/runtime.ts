@@ -1,9 +1,7 @@
 import type { Database } from "bun:sqlite";
 import { createApp, type TallyApp } from "@tally/server/app";
 import { lazyOidcClient } from "@tally/server/auth";
-import { getSessionSecret, openDb } from "@tally/server/db";
-
-const REQUIRED = ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "TALLY_BASE_URL", "TALLY_ALLOWED_AID"] as const;
+import { getSessionSecret, openDb, REQUIRED_ENV } from "@tally/server/db";
 
 export interface Runtime {
   db: Database;
@@ -14,9 +12,9 @@ export interface Runtime {
 }
 
 function build(): Runtime {
-  const missing = REQUIRED.filter((k) => !process.env[k]);
+  const missing = REQUIRED_ENV.filter((k) => !process.env[k]);
   if (missing.length > 0) throw new Error(`tally: missing environment variables: ${missing.join(", ")}`);
-  const env = Object.fromEntries(REQUIRED.map((k) => [k, process.env[k] as string])) as Record<(typeof REQUIRED)[number], string>;
+  const env = Object.fromEntries(REQUIRED_ENV.map((k) => [k, process.env[k] as string])) as Record<(typeof REQUIRED_ENV)[number], string>;
   const db = openDb(process.env.TALLY_DB_PATH || "/data/tally.db");
   const secret = getSessionSecret(db);
   const deps = {

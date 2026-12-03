@@ -61,7 +61,8 @@ Without Compose:
 
 ```sh
 docker run -d --name tally --restart unless-stopped \
-  -p 3000:3000 -v tally-data:/data --env-file .env \
+  -p 127.0.0.1:3000:3000 -v tally-data:/data --env-file .env \
+  --read-only --tmpfs /tmp --security-opt no-new-privileges:true --cap-drop ALL \
   ghcr.io/jhl-hk/tally:main
 ```
 
@@ -77,7 +78,7 @@ tally.example.com {
 
 `TALLY_BASE_URL` must be the public HTTPS URL, with no trailing path. The login callback and the `Secure` cookie flag are both derived from it.
 
-If the proxy runs on the same host, bind the port to loopback only: change `"3000:3000"` to `"127.0.0.1:3000:3000"` in `compose.yaml`.
+`compose.yaml` publishes the port on loopback only (`127.0.0.1:3000:3000`), because Docker's port publishing bypasses host firewalls such as ufw. Keep it that way when the proxy runs on the same host; if the proxy runs elsewhere, change it to `"3000:3000"` and restrict access to the proxy. The container also runs with a read-only root filesystem (only `/data` and a `/tmp` tmpfs are writable), `no-new-privileges`, and all capabilities dropped.
 
 Check it:
 

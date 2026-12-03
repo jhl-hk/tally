@@ -115,10 +115,19 @@ describe("activeCounts", () => {
 
 describe("sessions", () => {
   test("subagent usage rolls up into its parent", () => {
-    const list = sessionsList(db, f());
+    const { rows: list, hasMore } = sessionsList(db, f());
+    expect(hasMore).toBe(false);
     const s1 = list.find((s) => s.rootId === "s1");
     expect(s1).toMatchObject({ calls: 3, subagents: 1, title: "Alpha work", device: "mac" });
     expect(list[0]?.rootId).toBe("s1");
+  });
+  test("pages newest first", () => {
+    const p1 = sessionsList(db, f(), 1, 1);
+    expect(p1.rows.map((s) => s.rootId)).toEqual(["s1"]);
+    expect(p1.hasMore).toBe(true);
+    const p2 = sessionsList(db, f(), 2, 1);
+    expect(p2.rows.map((s) => s.rootId)).toEqual(["s2"]);
+    expect(p2.hasMore).toBe(false);
   });
   test("detail lists every call of the session and its subagents", () => {
     const d = sessionDetail(db, "s1");
@@ -139,9 +148,37 @@ describe("activity", () => {
 
 describe("filterOptions", () => {
   test("lists distinct values", () => {
-    const o = filterOptions(db);
+    const o = filterOptions(db, f());
     expect(o.providers).toEqual(["anthropic", "openai"]);
     expect(o.projects).toEqual(["/work/alpha", "/work/beta"]);
     expect(o.devices.map((d) => d.label).sort()).toEqual(["linux", "mac"]);
+  });
+  test("limits values to the selected range", () => {
+    const o = filterOptions(db, f({ range: "custom", from: "2026-11-29", to: "2026-11-29" }));
+    expect(o.providers).toEqual(["anthropic"]);
+    expect(o.projects).toEqual(["/work/beta"]);
+  });
+});
+
+describe("half-hour time zones", () => {
+  test("a call just after local midnight lands on that local day", () => {
+    const kdb = openDb(tempDbPath());
+    ingestBatch(kdb, makeBatch([makeCall({ sessionId: "k1", entryId: "a", ts: "2026-12-02T18:45:00Z", costTotal: 1 })], "mac", [makeSession({ sessionId: "k1" })]));
+    const kf = parseFilters({ range: "custom", from: "2026-12-03", to: "2026-12-03" }, "Asia/Kolkata", NOW);
+    expect(totals(kdb, kf).cost).toBe(1);
+    expect(daily(kdb, kf)).toEqual([{ date: "2026-12-03", totalTokens: expect.any(Number), cost: 1 }]);
+    expect(groupBy(kdb, kf, "day").map((r) => r.key)).toEqual(["2026-12-03"]);
+    kdb.close();
+  });
+});
+
+describe("parseFilters", () => {
+  test("rejects impossible dates and spans over 366 days", () => {
+    for (const [from, to] of [["2026-02-31", "2026-03-01"], ["2025-01-01", "2026-01-02"], ["0001-01-01", "9999-12-31"]]) {
+      const p = parseFilters({ range: "custom", from, to }, "UTC", NOW);
+      expect(p.range).toBe("7d");
+      expect(p.fromDate).toBe("2026-11-25");
+    }
+    expect(parseFilters({ range: "custom", from: "2025-01-01", to: "2026-01-01" }, "UTC", NOW).toDate).toBe("2026-01-01");
   });
 });

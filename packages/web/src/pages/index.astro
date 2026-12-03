@@ -17,7 +17,7 @@ const m = totals(db, f);
 const active = activeCounts(db, f);
 
 const metrics: [string, string][] = [
-  ["Total tokens", fmtInt(m.totalTokens)],
+  ["Total tokens", fmtTokens(m.totalTokens)],
   ["Calls", fmtInt(m.calls)],
   ["Cost", fmtCost(m.cost)],
   ["Cache hit rate", fmtPct(m.cacheHitRate)],
@@ -40,7 +40,7 @@ const tops: [string, string, ReturnType<typeof groupBy>][] = [
 
 <App title="Overview" path="/">
   <PageHeader title="Overview" description={rangeLabel(f)} />
-  <FilterBar filters={f} options={filterOptions(db)} />
+  <FilterBar filters={f} options={filterOptions(db, f)} />
   <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
     {metrics.map(([label, value]) => <MetricCard label={label} value={value} />)}
   </div>
